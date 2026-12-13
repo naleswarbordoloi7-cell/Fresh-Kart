@@ -1,0 +1,10 @@
+{
+  "name": "fresh-kart-ranchi",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Fresh Kart - Fresh & Healthy Groceries Online | Ranchi",
+  "scripts": {
+    "dev": "node server.js",
+    "start": "node server.js"
+  }
+}

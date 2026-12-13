@@ -1,0 +1,697 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="Fresh Kart Ranchi – Order farm-fresh fruits, vegetables, organic greens & combo packs online with Morning & Evening delivery slots and Cash on Delivery." />
+  <title>Fresh Kart – Fresh & Healthy Groceries Online | Ranchi</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23146B32'/%3E%3Ctext x='50%25' y='55%25' dominant-baseline='middle' text-anchor='middle' font-size='36'%3E%F0%9F%A5%AD%3C/text%3E%3C/svg%3E" />
+
+  <!-- Google Fonts: Poppins & Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Poppins:wght@500;600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <!-- Custom Styles -->
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+
+  <!-- 1. TOP ANNOUNCEMENT BAR -->
+  <div class="bg-[#0B4523] text-white text-xs py-2 px-3 sm:px-6">
+    <div class="max-w-[1440px] mx-auto flex flex-wrap items-center justify-between gap-2">
+      <div class="flex items-center gap-2 font-medium">
+        <span class="inline-flex items-center gap-1 bg-white/15 px-2.5 py-0.5 rounded-full text-amber-300 font-semibold">
+          <i data-lucide="truck" class="w-3.5 h-3.5"></i> Free Delivery
+        </span>
+        <span>on Orders Above <strong class="tabular-nums text-amber-300">₹300</strong> in Ranchi</span>
+      </div>
+      <div class="hidden sm:flex items-center gap-4 text-emerald-100 tabular-nums">
+        <span class="inline-flex items-center gap-1">
+          <i data-lucide="clock" class="w-3.5 h-3.5 text-amber-300"></i>
+          Morning: <strong>8:00 AM – 11:00 AM</strong>
+        </span>
+        <span class="text-white/30">|</span>
+        <span>Evening: <strong>5:00 PM – 7:00 PM</strong></span>
+      </div>
+    </div>
+  </div>
+
+  <!-- 2. STICKY 3D GLASSMORPHISM HEADER -->
+  <header class="sticky top-0 z-40 glass-panel border-b border-emerald-100/80">
+    <div class="max-w-[1440px] mx-auto px-3 sm:px-6 py-2.5 sm:py-3">
+      <div class="flex items-center justify-between gap-2 sm:gap-4">
+
+        <!-- Brand Logo -->
+        <button onclick="switchView('home')" class="flex items-center gap-2 text-left group shrink-0">
+          <div class="w-9 h-9 sm:w-11 sm:h-11 rounded-2xl bg-gradient-to-br from-[#16A34A] via-[#146B32] to-[#0B4523] flex items-center justify-center text-white shadow-md">
+            <i data-lucide="shopping-basket" class="w-5 h-5 sm:w-6 sm:h-6"></i>
+          </div>
+          <div>
+            <div class="font-display font-extrabold text-base sm:text-xl leading-none text-[#0B4523]">
+              Fresh <span class="text-[#FF641F]">Kart</span>
+            </div>
+            <div class="text-[10px] sm:text-[11px] font-medium text-slate-500 mt-0.5 flex items-center gap-1">
+              <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+              Ranchi Fresh
+            </div>
+          </div>
+        </button>
+
+        <!-- Location Selector -->
+        <div class="flex items-center gap-1 bg-[#FFF8E9] border border-amber-200/80 px-2 sm:px-3 py-1.5 rounded-xl shrink-0">
+          <i data-lucide="map-pin" class="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#FF641F] shrink-0"></i>
+          <select id="header-location-select" onchange="updateLocation(this.value)" class="bg-transparent font-display font-semibold text-[11px] sm:text-sm text-[#0B4523] focus:outline-none cursor-pointer">
+            <option value="Lalpur, Ranchi">Lalpur, Ranchi</option>
+            <option value="Bariatu, Ranchi">Bariatu, Ranchi</option>
+            <option value="Morabadi, Ranchi">Morabadi, Ranchi</option>
+            <option value="Doranda, Ranchi">Doranda, Ranchi</option>
+            <option value="Harmu, Ranchi">Harmu, Ranchi</option>
+            <option value="Kanke Road, Ranchi">Kanke Road, Ranchi</option>
+            <option value="Ashok Nagar, Ranchi">Ashok Nagar, Ranchi</option>
+            <option value="Hinoo, Ranchi">Hinoo, Ranchi</option>
+          </select>
+        </div>
+
+        <!-- Search Bar (Desktop) -->
+        <div class="hidden md:flex flex-1 max-w-xl relative">
+          <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+          <input
+            id="global-search-input"
+            type="text"
+            oninput="handleGlobalSearch(this.value)"
+            placeholder="Search Apple, Banana, Tomato, Potato, Onion, Mango..."
+            class="w-full pl-10 pr-24 py-2.5 rounded-2xl bg-white/95 border border-slate-200 focus:border-[#146B32] text-sm outline-none transition"
+          />
+          <button onclick="switchView('shop')" class="absolute right-1.5 top-1/2 -translate-y-1/2 bg-[#146B32] hover:bg-[#0B4523] text-white font-display font-semibold text-xs px-3.5 py-1.5 rounded-xl transition">
+            Search
+          </button>
+        </div>
+
+        <!-- Header Controls -->
+        <div class="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
+          <button onclick="switchView('orders')" class="hidden sm:inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-sm font-medium text-slate-700 hover:bg-emerald-50 hover:text-[#146B32] transition">
+            <i data-lucide="package-check" class="w-4 h-4 text-[#146B32]"></i>
+            <span>My Orders</span>
+          </button>
+
+          <button onclick="toggleWishlistDrawer(true)" class="relative p-2 sm:p-2.5 rounded-xl bg-rose-50/90 hover:bg-rose-100 text-rose-600 transition" title="Wishlist">
+            <i data-lucide="heart" class="w-4 h-4 sm:w-5 sm:h-5"></i>
+            <span id="wishlist-badge" class="tabular-nums absolute -top-1 -right-1 w-4 h-4 sm:w-5 sm:h-5 rounded-full bg-rose-600 text-white text-[10px] font-bold flex items-center justify-center">0</span>
+          </button>
+
+          <button onclick="toggleCartDrawer(true)" class="btn-3d-green inline-flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-4 py-2 sm:py-2.5 rounded-xl sm:rounded-2xl text-xs sm:text-sm font-semibold">
+            <i data-lucide="shopping-cart" class="w-4 h-4"></i>
+            <span class="hidden sm:inline">Cart</span>
+            <span id="cart-badge" class="tabular-nums bg-white text-[#146B32] font-extrabold text-xs px-1.5 sm:px-2 py-0.5 rounded-full">0</span>
+          </button>
+
+          <button onclick="openProfileModal()" class="hidden lg:inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 bg-white/80 hover:bg-slate-50 text-xs font-semibold text-slate-700 transition">
+            <i data-lucide="user-circle-2" class="w-4 h-4 text-[#146B32]"></i>
+            <span id="header-user-label">Account</span>
+          </button>
+
+          <button onclick="switchView('admin')" class="inline-flex items-center gap-1 px-2.5 sm:px-3 py-2 rounded-xl bg-[#0B4523] hover:bg-[#146B32] text-white text-xs font-display font-semibold shadow-sm transition">
+            <i data-lucide="shield-check" class="w-4 h-4 text-amber-300"></i>
+            <span class="hidden sm:inline">Admin</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Mobile Search Bar -->
+      <div class="mt-2 md:hidden relative">
+        <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+        <input
+          type="text"
+          oninput="handleGlobalSearch(this.value)"
+          placeholder="Search Apple, Tomato, Potato, Onion, Mango..."
+          class="w-full pl-9 pr-4 py-2 rounded-xl bg-white border border-slate-200 text-xs sm:text-sm focus:border-[#146B32] outline-none"
+        />
+      </div>
+
+      <!-- Navigation Row -->
+      <nav class="mt-2 pt-2 border-t border-slate-200/60 flex items-center gap-1.5 sm:gap-2.5 overflow-x-auto no-scrollbar text-xs sm:text-sm font-display font-semibold">
+        <button onclick="switchView('home')" data-nav="home" class="nav-pill px-3 py-1.5 rounded-xl bg-[#146B32] text-white whitespace-nowrap transition">Home</button>
+        <button onclick="switchView('shop')" data-nav="shop" class="nav-pill px-3 py-1.5 rounded-xl text-slate-700 hover:bg-emerald-50 hover:text-[#146B32] whitespace-nowrap transition">Shop</button>
+        <button onclick="openShopCategory('Fruits')" class="px-3 py-1.5 rounded-xl text-slate-700 hover:bg-emerald-50 hover:text-[#146B32] whitespace-nowrap transition">Fruits</button>
+        <button onclick="openShopCategory('Vegetables')" class="px-3 py-1.5 rounded-xl text-slate-700 hover:bg-emerald-50 hover:text-[#146B32] whitespace-nowrap transition">Vegetables</button>
+        <button onclick="openShopCategory('Seasonal Fruits')" class="px-3 py-1.5 rounded-xl text-slate-700 hover:bg-emerald-50 hover:text-[#146B32] whitespace-nowrap transition">Seasonal</button>
+        <button onclick="openShopCategory('Organic Products')" class="px-3 py-1.5 rounded-xl text-slate-700 hover:bg-emerald-50 hover:text-[#146B32] whitespace-nowrap transition">Organic</button>
+        <button onclick="openShopCategory('Combo Packs')" class="px-3 py-1.5 rounded-xl text-slate-700 hover:bg-emerald-50 hover:text-[#146B32] whitespace-nowrap transition">Combo Packs</button>
+        <button onclick="switchView('orders')" data-nav="orders" class="nav-pill px-3 py-1.5 rounded-xl text-slate-700 hover:bg-emerald-50 hover:text-[#146B32] whitespace-nowrap transition">My Orders</button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- ===================================================================== -->
+  <!-- HOME VIEW (Hero + Categories + Best Sellers + Offers + Fruits/Veg)    -->
+  <!-- ===================================================================== -->
+  <main id="view-home" class="max-w-[1440px] mx-auto px-2.5 sm:px-6 py-3 sm:py-6 space-y-5 sm:space-y-9">
+
+    <!-- HERO BANNER (Always Side-by-Side Left Text + Right Wicker Fruit Basket) -->
+    <section class="relative overflow-hidden rounded-2xl sm:rounded-[32px] bg-gradient-to-br from-[#FFF8E9] via-[#FFFDF7] to-[#EAF7ED] border border-amber-200/70 shadow-lg p-3.5 sm:p-8 lg:p-11">
+      <div class="grid grid-cols-12 items-center gap-3 sm:gap-8">
+        <!-- Left Copy -->
+        <div class="col-span-7 space-y-2 sm:space-y-4">
+          <div class="glimpse-sweep inline-flex items-center gap-1.5 px-2.5 sm:px-3.5 py-1 rounded-full bg-gradient-to-r from-[#FF641F] to-[#E84E0F] text-white font-display font-extrabold text-[10px] sm:text-xs shadow">
+            <i data-lucide="sparkles" class="w-3 h-3 sm:w-3.5 sm:h-3.5 text-amber-200"></i>
+            <span>Up to 50% OFF</span>
+          </div>
+          <h1 class="font-display font-extrabold text-base sm:text-3xl lg:text-5xl text-[#0B4523] leading-[1.14]">
+            Fresh &amp; Healthy <span class="text-[#FF641F]">Groceries Online</span>
+          </h1>
+          <p class="text-[11px] sm:text-sm lg:text-base text-slate-600 max-w-lg leading-relaxed line-clamp-2 sm:line-clamp-none">
+            Get farm-fresh fruits and crisp vegetables delivered directly to your home in Ranchi with Cash on Delivery.
+          </p>
+          <div class="flex flex-wrap items-center gap-2 sm:gap-3 pt-1">
+            <button onclick="switchView('shop')" class="glimpse-sweep btn-3d-orange px-3.5 sm:px-7 py-2 sm:py-3.5 rounded-xl sm:rounded-2xl font-bold text-xs sm:text-sm inline-flex items-center gap-1.5">
+              <span>Shop Now</span>
+              <i data-lucide="arrow-right" class="w-3.5 h-3.5 sm:w-4 sm:h-4"></i>
+            </button>
+            <button onclick="openCheckoutModal()" class="hidden sm:inline-flex items-center gap-1.5 px-4 py-3 rounded-2xl bg-white/90 hover:bg-white border border-emerald-200 text-[#0B4523] font-display font-semibold text-xs sm:text-sm shadow-sm transition">
+              <i data-lucide="message-circle" class="w-4 h-4 text-[#16A34A]"></i>
+              <span>Quick WhatsApp Order</span>
+            </button>
+          </div>
+          <div class="hidden sm:flex items-center gap-4 pt-1 text-xs text-slate-600 font-medium tabular-nums">
+            <span class="inline-flex items-center gap-1"><i data-lucide="check-circle-2" class="w-4 h-4 text-[#146B32]"></i> 100% Farm Fresh</span>
+            <span class="inline-flex items-center gap-1"><i data-lucide="clock" class="w-4 h-4 text-[#FF641F]"></i> Morning 8–11 AM &amp; Evening 5–7 PM</span>
+          </div>
+        </div>
+
+        <!-- Right Wicker Basket Showcase -->
+        <div class="col-span-5 flex justify-end">
+          <div class="hero-float relative w-full max-w-[440px] rounded-2xl sm:rounded-3xl overflow-hidden bg-white/80 p-1.5 sm:p-2.5 border border-white shadow-xl">
+            <img
+              src="https://images.unsplash.com/photo-1610832958506-aa56368176cf?auto=format&fit=crop&w=1400&q=95"
+              onerror="this.src='https://placehold.co/700x540/FFF8E9/146B32?text=Fresh+Fruit+Basket'"
+              alt="Fresh Wicker Basket Filled with Fruits and Vegetables"
+              class="hd-photo w-full h-32 sm:h-64 lg:h-72 object-cover object-center rounded-xl sm:rounded-2xl"
+            />
+            <div class="hidden sm:flex items-center justify-between px-3 py-2 mt-1.5 rounded-xl bg-[#EAF7ED]/90 text-[#0B4523] text-xs font-display font-bold tabular-nums">
+              <span>Harvested Today</span>
+              <span class="text-[#146B32]">Free Delivery ₹300+</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SHOP BY CATEGORY (5-Column Desktop Proportions Scaled Down Cleanly on Mobile) -->
+    <section class="space-y-2.5 sm:space-y-4">
+      <div class="flex items-end justify-between">
+        <div>
+          <span class="section-eyebrow text-[#FF641F] text-[9px] sm:text-[11px]">Browse Aisles</span>
+          <h2 class="font-display font-bold text-sm sm:text-2xl text-[#0B4523]">Shop by Category</h2>
+        </div>
+        <button onclick="switchView('shop')" class="text-[11px] sm:text-sm font-display font-semibold text-[#146B32] hover:text-[#FF641F] inline-flex items-center gap-0.5 sm:gap-1">
+          <span>View All</span>
+          <i data-lucide="chevron-right" class="w-3.5 h-3.5 sm:w-4 sm:h-4"></i>
+        </button>
+      </div>
+      <div id="category-grid" class="grid grid-cols-5 gap-1.5 sm:gap-4 lg:gap-5"></div>
+    </section>
+
+    <!-- BEST SELLERS (3 Columns on Mobile, 4 on Tablet, 5 on Desktop) -->
+    <section class="space-y-2.5 sm:space-y-4">
+      <div class="flex items-end justify-between">
+        <div>
+          <span class="section-eyebrow text-[#146B32] text-[9px] sm:text-[11px]">Popular in Ranchi</span>
+          <h2 class="font-display font-bold text-sm sm:text-2xl text-[#0B4523]">Best Sellers</h2>
+        </div>
+        <button onclick="switchView('shop')" class="text-[11px] sm:text-sm font-display font-semibold text-[#146B32] hover:text-[#FF641F] inline-flex items-center gap-0.5 sm:gap-1">
+          <span>See All</span>
+          <i data-lucide="arrow-right" class="w-3.5 h-3.5 sm:w-4 sm:h-4"></i>
+        </button>
+      </div>
+      <div id="best-sellers-grid" class="grid grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-2 sm:gap-4 lg:gap-5"></div>
+    </section>
+
+    <!-- TODAY'S OFFERS -->
+    <section class="space-y-2.5 sm:space-y-4">
+      <div class="flex items-end justify-between">
+        <div>
+          <span class="section-eyebrow text-[#FF641F] text-[9px] sm:text-[11px]">Daily Deals</span>
+          <h2 class="font-display font-bold text-sm sm:text-2xl text-[#0B4523]">Today's Offers</h2>
+        </div>
+        <button onclick="switchView('shop')" class="text-[11px] sm:text-sm font-display font-semibold text-[#146B32] hover:text-[#FF641F] inline-flex items-center gap-0.5 sm:gap-1">
+          <span>All Offers</span>
+          <i data-lucide="arrow-right" class="w-3.5 h-3.5 sm:w-4 sm:h-4"></i>
+        </button>
+      </div>
+      <div id="todays-offers-grid" class="grid grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-2 sm:gap-4 lg:gap-5"></div>
+    </section>
+
+    <!-- PROMOTIONAL BANNER (Side-by-Side Row Across Devices) -->
+    <section class="glimpse-sweep rounded-2xl sm:rounded-3xl overflow-hidden shadow-lg bg-gradient-to-r from-[#146B32] via-[#0F5A29] to-[#0B4523] text-white p-3.5 sm:p-9">
+      <div class="flex items-center justify-between gap-3 sm:gap-6">
+        <div class="space-y-1 sm:space-y-1.5">
+          <span class="inline-block px-2 sm:px-3 py-0.5 rounded-full bg-amber-400/20 text-amber-300 font-display font-bold text-[9px] sm:text-xs">
+            Healthy Life Starts with Fresh Food
+          </span>
+          <h3 class="font-display font-extrabold text-sm sm:text-2xl lg:text-3xl leading-tight">
+            Save 25% on Family Fruit &amp; Vegetable Combos
+          </h3>
+          <p class="text-emerald-100 text-[10px] sm:text-sm line-clamp-1 sm:line-clamp-none">
+            Choose Morning (8:00 AM – 11:00 AM) or Evening (5:00 PM – 7:00 PM) delivery slot in Ranchi.
+          </p>
+        </div>
+        <button onclick="openShopCategory('Combo Packs')" class="btn-3d-orange px-3 sm:px-6 py-2 sm:py-3 rounded-xl sm:rounded-2xl font-bold text-[10px] sm:text-sm shrink-0">
+          Shop Combos
+        </button>
+      </div>
+    </section>
+
+    <!-- FRESH FRUITS -->
+    <section class="space-y-2.5 sm:space-y-4">
+      <div class="flex items-end justify-between">
+        <div>
+          <span class="section-eyebrow text-[#FF641F] text-[9px] sm:text-[11px]">Sweet &amp; Juicy</span>
+          <h2 class="font-display font-bold text-sm sm:text-2xl text-[#0B4523]">Fresh Fruits</h2>
+        </div>
+        <button onclick="openShopCategory('Fruits')" class="text-[11px] sm:text-sm font-display font-semibold text-[#146B32] hover:text-[#FF641F] inline-flex items-center gap-0.5 sm:gap-1">
+          <span>View All</span>
+          <i data-lucide="chevron-right" class="w-3.5 h-3.5 sm:w-4 sm:h-4"></i>
+        </button>
+      </div>
+      <div id="fresh-fruits-grid" class="grid grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-2 sm:gap-4 lg:gap-5"></div>
+    </section>
+
+    <!-- FRESH VEGETABLES -->
+    <section class="space-y-2.5 sm:space-y-4">
+      <div class="flex items-end justify-between">
+        <div>
+          <span class="section-eyebrow text-[#146B32] text-[9px] sm:text-[11px]">Farm Fresh</span>
+          <h2 class="font-display font-bold text-sm sm:text-2xl text-[#0B4523]">Fresh Vegetables</h2>
+        </div>
+        <button onclick="openShopCategory('Vegetables')" class="text-[11px] sm:text-sm font-display font-semibold text-[#146B32] hover:text-[#FF641F] inline-flex items-center gap-0.5 sm:gap-1">
+          <span>View All</span>
+          <i data-lucide="chevron-right" class="w-3.5 h-3.5 sm:w-4 sm:h-4"></i>
+        </button>
+      </div>
+      <div id="fresh-vegetables-grid" class="grid grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-2 sm:gap-4 lg:gap-5"></div>
+    </section>
+
+    <!-- WHY CHOOSE FRESH KART (Always 3-Column Horizontal Row Across Devices) -->
+    <section class="grid grid-cols-3 gap-2 sm:gap-6">
+      <div class="tilt-surface glass-card rounded-2xl sm:rounded-3xl p-2.5 sm:p-5 flex flex-col sm:flex-row items-center sm:items-start text-center sm:text-left gap-1.5 sm:gap-3.5">
+        <div class="tilt-sheen"></div>
+        <div class="w-8 h-8 sm:w-11 sm:h-11 rounded-xl sm:rounded-2xl bg-[#EAF7ED] text-[#146B32] flex items-center justify-center shrink-0">
+          <i data-lucide="leaf" class="w-4 h-4 sm:w-5 sm:h-5"></i>
+        </div>
+        <div>
+          <h3 class="font-display font-bold text-[10px] sm:text-base text-[#0B4523] leading-tight">100% Fresh &amp; Natural</h3>
+          <p class="hidden sm:block text-xs text-slate-600 mt-1 leading-relaxed">Handpicked morning harvest from local farms around Ranchi.</p>
+        </div>
+      </div>
+
+      <div class="tilt-surface glass-card rounded-2xl sm:rounded-3xl p-2.5 sm:p-5 flex flex-col sm:flex-row items-center sm:items-start text-center sm:text-left gap-1.5 sm:gap-3.5">
+        <div class="tilt-sheen"></div>
+        <div class="w-8 h-8 sm:w-11 sm:h-11 rounded-xl sm:rounded-2xl bg-[#FFF8E9] text-[#FF641F] flex items-center justify-center shrink-0">
+          <i data-lucide="truck" class="w-4 h-4 sm:w-5 sm:h-5"></i>
+        </div>
+        <div>
+          <h3 class="font-display font-bold text-[10px] sm:text-base text-[#0B4523] leading-tight">Fast Ranchi Delivery</h3>
+          <p class="hidden sm:block text-xs text-slate-600 mt-1 leading-relaxed">On-time doorstep delivery in Morning (8–11 AM) &amp; Evening (5–7 PM) slots.</p>
+        </div>
+      </div>
+
+      <div class="tilt-surface glass-card rounded-2xl sm:rounded-3xl p-2.5 sm:p-5 flex flex-col sm:flex-row items-center sm:items-start text-center sm:text-left gap-1.5 sm:gap-3.5">
+        <div class="tilt-sheen"></div>
+        <div class="w-8 h-8 sm:w-11 sm:h-11 rounded-xl sm:rounded-2xl bg-[#EAF7ED] text-[#146B32] flex items-center justify-center shrink-0">
+          <i data-lucide="wallet" class="w-4 h-4 sm:w-5 sm:h-5"></i>
+        </div>
+        <div>
+          <h3 class="font-display font-bold text-[10px] sm:text-base text-[#0B4523] leading-tight">Cash on Delivery</h3>
+          <p class="hidden sm:block text-xs text-slate-600 mt-1 leading-relaxed">Check quality at your doorstep and pay easily via Cash on Delivery.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- TESTIMONIALS (Always 3-Column Horizontal Row Across Devices) -->
+    <section class="space-y-2.5 sm:space-y-4">
+      <div class="text-center">
+        <span class="section-eyebrow text-[#FF641F] text-[9px] sm:text-[11px]">Customer Reviews</span>
+        <h2 class="font-display font-bold text-sm sm:text-2xl text-[#0B4523]">Trusted by Families in Ranchi</h2>
+      </div>
+      <div class="grid grid-cols-3 gap-2 sm:gap-6">
+        <div class="glass-card rounded-2xl sm:rounded-3xl p-2.5 sm:p-5 space-y-1.5 sm:space-y-2.5">
+          <div class="text-amber-400 text-[10px] sm:text-sm">★★★★★</div>
+          <p class="text-[10px] sm:text-sm text-slate-700 line-clamp-3 sm:line-clamp-none">"Fresh apples, tomatoes and spinach delivered right in the 8 AM – 11 AM slot. Super convenient!"</p>
+          <div class="font-display font-bold text-[9px] sm:text-xs text-[#0B4523]">Priya Verma • Lalpur</div>
+        </div>
+        <div class="glass-card rounded-2xl sm:rounded-3xl p-2.5 sm:p-5 space-y-1.5 sm:space-y-2.5">
+          <div class="text-amber-400 text-[10px] sm:text-sm">★★★★★</div>
+          <p class="text-[10px] sm:text-sm text-slate-700 line-clamp-3 sm:line-clamp-none">"Ordering is very fast and WhatsApp order confirmation works smoothly. Great quality!"</p>
+          <div class="font-display font-bold text-[9px] sm:text-xs text-[#0B4523]">Ankit Sinha • Bariatu</div>
+        </div>
+        <div class="glass-card rounded-2xl sm:rounded-3xl p-2.5 sm:p-5 space-y-1.5 sm:space-y-2.5">
+          <div class="text-amber-400 text-[10px] sm:text-sm">★★★★★</div>
+          <p class="text-[10px] sm:text-sm text-slate-700 line-clamp-3 sm:line-clamp-none">"Family Combo Pack has great savings and every vegetable arrives clean and fresh."</p>
+          <div class="font-display font-bold text-[9px] sm:text-xs text-[#0B4523]">Neha Kumari • Morabadi</div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ===================================================================== -->
+  <!-- SHOP VIEW                                                             -->
+  <!-- ===================================================================== -->
+  <section id="view-shop" class="hidden max-w-[1440px] mx-auto px-2.5 sm:px-6 py-4 sm:py-8 space-y-4 sm:space-y-5">
+    <div class="glass-panel rounded-2xl sm:rounded-3xl p-3.5 sm:p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+      <div>
+        <span class="section-eyebrow text-[#FF641F]">Ranchi Store</span>
+        <h1 class="font-display font-extrabold text-lg sm:text-3xl text-[#0B4523]">All Fresh Groceries</h1>
+      </div>
+      <div class="flex flex-wrap items-center gap-2 sm:gap-3">
+        <select id="shop-category-filter" onchange="renderShopView()" class="px-3 py-1.5 sm:py-2 rounded-xl bg-white border border-slate-200 text-xs sm:text-sm font-medium">
+          <option value="All">All Categories</option>
+          <option value="Fruits">Fruits</option>
+          <option value="Vegetables">Vegetables</option>
+          <option value="Seasonal Fruits">Seasonal Fruits</option>
+          <option value="Organic Products">Organic Products</option>
+          <option value="Combo Packs">Combo Packs</option>
+        </select>
+        <select id="shop-price-filter" onchange="renderShopView()" class="px-3 py-1.5 sm:py-2 rounded-xl bg-white border border-slate-200 text-xs sm:text-sm font-medium">
+          <option value="9999">Any Price</option>
+          <option value="50">Under ₹50</option>
+          <option value="100">Under ₹100</option>
+          <option value="200">Under ₹200</option>
+        </select>
+        <select id="shop-sort-filter" onchange="renderShopView()" class="px-3 py-1.5 sm:py-2 rounded-xl bg-white border border-slate-200 text-xs sm:text-sm font-medium">
+          <option value="featured">Featured</option>
+          <option value="price-asc">Price: Low to High</option>
+          <option value="price-desc">Price: High to Low</option>
+          <option value="discount">Highest Discount</option>
+        </select>
+      </div>
+    </div>
+    <div id="shop-products-grid" class="grid grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-2 sm:gap-4 lg:gap-5"></div>
+  </section>
+
+  <!-- ===================================================================== -->
+  <!-- MY ORDERS VIEW                                                        -->
+  <!-- ===================================================================== -->
+  <section id="view-orders" class="hidden max-w-4xl mx-auto px-3 sm:px-6 py-6 sm:py-10 space-y-5">
+    <div class="glass-panel rounded-3xl p-5 sm:p-8 space-y-4">
+      <span class="section-eyebrow text-[#146B32]">Order Tracking</span>
+      <h1 class="font-display font-extrabold text-xl sm:text-3xl text-[#0B4523]">My Orders</h1>
+      <div class="flex flex-col sm:flex-row gap-3">
+        <input id="orders-mobile-input" type="tel" maxlength="10" placeholder="Enter 10-digit mobile number" class="flex-1 px-4 py-3 rounded-2xl bg-white border border-slate-200 text-sm tabular-nums outline-none" />
+        <button onclick="renderOrdersView()" class="btn-3d-green px-6 py-3 rounded-2xl font-semibold text-sm">Check Orders</button>
+      </div>
+    </div>
+    <div id="orders-list-container" class="space-y-4"></div>
+  </section>
+
+  <!-- ===================================================================== -->
+  <!-- ADMIN VIEW (Owner Gmail Protected: Freshkartranchi@gmail.com)         -->
+  <!-- ===================================================================== -->
+  <section id="view-admin" class="hidden max-w-[1440px] mx-auto px-3 sm:px-6 py-6 sm:py-8 space-y-6">
+    <!-- Admin Login Gate (Visible until Owner logs in with Freshkartranchi@gmail.com) -->
+    <div id="admin-login-gate" class="max-w-md mx-auto glass-panel rounded-3xl p-6 sm:p-8 space-y-5 border border-emerald-200/80 shadow-xl">
+      <div class="text-center space-y-2">
+        <div class="w-12 h-12 rounded-2xl bg-[#0B4523] text-amber-300 flex items-center justify-center mx-auto shadow">
+          <i data-lucide="lock" class="w-6 h-6"></i>
+        </div>
+        <span class="section-eyebrow text-[#FF641F]">Owner Access Only</span>
+        <h2 class="font-display font-extrabold text-xl sm:text-2xl text-[#0B4523]">Fresh Kart Admin Login</h2>
+        <p class="text-xs text-slate-600">Only the authorized owner Gmail (<strong class="text-[#0B4523]">Freshkartranchi@gmail.com</strong>) can manage stock, products, orders &amp; slots.</p>
+      </div>
+
+      <form onsubmit="handleAdminOwnerLogin(event)" class="space-y-3.5">
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Owner Gmail Address *</label>
+          <input id="admin-login-email" type="email" required placeholder="Freshkartranchi@gmail.com" class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-slate-200 focus:border-[#146B32] text-sm outline-none" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Owner Security PIN / Password *</label>
+          <input id="admin-login-pass" type="password" required placeholder="Enter Owner PIN (default: 65908)" class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-slate-200 focus:border-[#146B32] text-sm tabular-nums outline-none" />
+          <p class="text-[11px] text-slate-500 mt-1">Default PIN: <strong class="tabular-nums text-[#146B32]">65908</strong> (last 5 digits of company number)</p>
+        </div>
+        <div id="admin-login-error" class="hidden text-xs font-semibold text-rose-600 bg-rose-50 border border-rose-200 rounded-xl px-3 py-2"></div>
+        <button type="submit" class="w-full btn-3d-green py-3 rounded-2xl font-bold text-sm flex items-center justify-center gap-2">
+          <i data-lucide="shield-check" class="w-4 h-4 text-amber-300"></i>
+          <span>Verify Owner Gmail &amp; Unlock</span>
+        </button>
+      </form>
+    </div>
+
+    <!-- Authenticated Admin Dashboard (Shown only after Freshkartranchi@gmail.com login) -->
+    <div id="admin-authenticated-panel" class="hidden space-y-6">
+      <div class="glass-panel rounded-3xl p-5 sm:p-7 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#EAF7ED] text-[#146B32] text-[11px] font-display font-bold mb-1">
+            <i data-lucide="badge-check" class="w-3.5 h-3.5"></i>
+            <span>Verified Owner: Freshkartranchi@gmail.com</span>
+          </div>
+          <h1 class="font-display font-extrabold text-xl sm:text-3xl text-[#0B4523]">Fresh Kart Admin</h1>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button onclick="switchAdminTab('dashboard')" data-admintab="dashboard" class="admin-tab-btn px-4 py-2 rounded-xl bg-[#146B32] text-white font-display font-semibold text-xs sm:text-sm">Dashboard</button>
+          <button onclick="switchAdminTab('orders')" data-admintab="orders" class="admin-tab-btn px-4 py-2 rounded-xl bg-white text-slate-700 border border-slate-200 font-display font-semibold text-xs sm:text-sm">Orders</button>
+          <button onclick="switchAdminTab('products')" data-admintab="products" class="admin-tab-btn px-4 py-2 rounded-xl bg-white text-slate-700 border border-slate-200 font-display font-semibold text-xs sm:text-sm">Products &amp; Stock</button>
+          <button onclick="switchAdminTab('slots')" data-admintab="slots" class="admin-tab-btn px-4 py-2 rounded-xl bg-white text-slate-700 border border-slate-200 font-display font-semibold text-xs sm:text-sm">Slots</button>
+          <button onclick="logoutAdminOwner()" class="px-3.5 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-display font-semibold text-xs sm:text-sm inline-flex items-center gap-1">
+            <i data-lucide="log-out" class="w-3.5 h-3.5"></i>
+            <span>Logout</span>
+          </button>
+        </div>
+      </div>
+      <div id="admin-content-area"></div>
+    </div>
+  </section>
+
+  <!-- ===================================================================== -->
+  <!-- FOOTER (With Official Gmail & WhatsApp Number in Contact Section)     -->
+  <!-- ===================================================================== -->
+  <footer class="bg-[#0B4523] text-white mt-12">
+    <div class="max-w-[1440px] mx-auto px-4 sm:px-6 py-10 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8">
+      <div class="space-y-2.5">
+        <div class="flex items-center gap-2">
+          <div class="w-9 h-9 rounded-xl bg-[#FF641F] flex items-center justify-center text-white">
+            <i data-lucide="shopping-basket" class="w-5 h-5"></i>
+          </div>
+          <span class="font-display font-extrabold text-lg">Fresh <span class="text-[#FF641F]">Kart</span></span>
+        </div>
+        <p class="text-xs sm:text-sm text-emerald-100/80 leading-relaxed">
+          Fresh fruits and vegetables delivered daily across Ranchi with Cash on Delivery.
+        </p>
+      </div>
+
+      <div class="space-y-2">
+        <h4 class="font-display font-bold text-sm sm:text-base text-amber-300">Quick Links</h4>
+        <ul class="space-y-1.5 text-xs sm:text-sm text-emerald-100/85">
+          <li><button onclick="switchView('home')" class="hover:text-white">Home</button></li>
+          <li><button onclick="switchView('shop')" class="hover:text-white">Shop Groceries</button></li>
+          <li><button onclick="openShopCategory('Combo Packs')" class="hover:text-white">Combo Packs</button></li>
+          <li><button onclick="switchView('orders')" class="hover:text-white">My Orders</button></li>
+        </ul>
+      </div>
+
+      <div class="space-y-2">
+        <h4 class="font-display font-bold text-sm sm:text-base text-amber-300">Delivery Slots</h4>
+        <ul class="space-y-1.5 text-xs sm:text-sm text-emerald-100/85 tabular-nums">
+          <li>Morning: 8:00 AM – 11:00 AM</li>
+          <li>Evening: 5:00 PM – 7:00 PM</li>
+          <li>Free Delivery above ₹300</li>
+        </ul>
+      </div>
+
+      <!-- Contact & Information Section -->
+      <div class="space-y-2.5">
+        <h4 class="font-display font-bold text-sm sm:text-base text-amber-300">Contact &amp; Information</h4>
+        <ul class="space-y-2 text-xs sm:text-sm text-emerald-100/90">
+          <li class="flex items-center gap-2">
+            <i data-lucide="phone-call" class="w-4 h-4 text-amber-300 shrink-0"></i>
+            <a href="tel:+916201465908" class="hover:text-white tabular-nums font-medium">+91 62014 65908</a>
+          </li>
+          <li class="flex items-center gap-2">
+            <i data-lucide="mail" class="w-4 h-4 text-amber-300 shrink-0"></i>
+            <a href="mailto:Freshkartranchi@gmail.com" class="hover:text-white break-all">Freshkartranchi@gmail.com</a>
+          </li>
+          <li class="flex items-center gap-2">
+            <i data-lucide="map-pin" class="w-4 h-4 text-amber-300 shrink-0"></i>
+            <span>Ranchi, Jharkhand</span>
+          </li>
+        </ul>
+        <button onclick="openCheckoutModal()" class="inline-flex items-center gap-2 bg-[#25D366] hover:bg-[#20bd5a] text-slate-950 font-display font-bold text-xs px-3.5 py-2 rounded-xl shadow transition">
+          <i data-lucide="message-circle" class="w-4 h-4"></i>
+          <span>Order on WhatsApp</span>
+        </button>
+      </div>
+    </div>
+    <div class="border-t border-white/10 py-3.5 text-center text-xs text-emerald-200/70">
+      © 2026 Fresh Kart Ranchi. All rights reserved.
+    </div>
+  </footer>
+
+  <!-- MOBILE BOTTOM NAVIGATION BAR -->
+  <nav class="md:hidden fixed bottom-0 inset-x-0 z-40 glass-panel border-t border-slate-200/80 px-2 py-1.5 flex items-center justify-around">
+    <button onclick="switchView('home')" data-mnav="home" class="mobile-nav-btn flex flex-col items-center gap-0.5 text-[11px] font-display font-semibold text-[#146B32] transition">
+      <i data-lucide="home" class="w-5 h-5"></i>
+      <span>Home</span>
+    </button>
+    <button onclick="switchView('shop')" data-mnav="shop" class="mobile-nav-btn flex flex-col items-center gap-0.5 text-[11px] font-display font-medium text-slate-600 transition">
+      <i data-lucide="layout-grid" class="w-5 h-5"></i>
+      <span>Shop</span>
+    </button>
+    <button onclick="toggleWishlistDrawer(true)" class="flex flex-col items-center gap-0.5 text-[11px] font-display font-medium text-slate-600 transition">
+      <i data-lucide="heart" class="w-5 h-5"></i>
+      <span>Wishlist</span>
+    </button>
+    <button onclick="switchView('orders')" data-mnav="orders" class="mobile-nav-btn flex flex-col items-center gap-0.5 text-[11px] font-display font-medium text-slate-600 transition">
+      <i data-lucide="package" class="w-5 h-5"></i>
+      <span>Orders</span>
+    </button>
+    <button onclick="toggleCartDrawer(true)" class="flex flex-col items-center gap-0.5 text-[11px] font-display font-bold text-[#FF641F] transition">
+      <i data-lucide="shopping-bag" class="w-5 h-5"></i>
+      <span>Cart (<span id="mobile-cart-count" class="tabular-nums">0</span>)</span>
+    </button>
+  </nav>
+
+  <!-- CART DRAWER -->
+  <div id="cart-drawer-backdrop" onclick="toggleCartDrawer(false)" class="hidden fixed inset-0 bg-slate-900/45 backdrop-blur-sm z-50"></div>
+  <aside id="cart-drawer" class="fixed top-0 right-0 h-full w-full max-w-md bg-white shadow-2xl z-50 translate-x-full transition-transform duration-300 flex flex-col">
+    <div class="p-4 sm:p-5 border-b border-slate-100 flex items-center justify-between bg-[#FFF8E9]">
+      <div class="flex items-center gap-2">
+        <i data-lucide="shopping-cart" class="w-5 h-5 text-[#146B32]"></i>
+        <h3 class="font-display font-bold text-base text-[#0B4523]">Your Cart</h3>
+      </div>
+      <button onclick="toggleCartDrawer(false)" class="p-2 rounded-xl hover:bg-white text-slate-500">
+        <i data-lucide="x" class="w-5 h-5"></i>
+      </button>
+    </div>
+    <div id="free-delivery-banner" class="px-4 py-2.5 bg-[#EAF7ED] text-xs font-medium text-[#146B32]"></div>
+    <div id="cart-items-container" class="flex-1 overflow-y-auto p-4 space-y-3"></div>
+    <div id="cart-footer" class="p-4 sm:p-5 border-t border-slate-100 bg-slate-50 space-y-3"></div>
+  </aside>
+
+  <!-- WISHLIST DRAWER -->
+  <div id="wishlist-drawer-backdrop" onclick="toggleWishlistDrawer(false)" class="hidden fixed inset-0 bg-slate-900/45 backdrop-blur-sm z-50"></div>
+  <aside id="wishlist-drawer" class="fixed top-0 right-0 h-full w-full max-w-md bg-white shadow-2xl z-50 translate-x-full transition-transform duration-300 flex flex-col">
+    <div class="p-5 border-b border-slate-100 flex items-center justify-between bg-rose-50/70">
+      <div class="flex items-center gap-2">
+        <i data-lucide="heart" class="w-5 h-5 text-rose-600 fill-current"></i>
+        <h3 class="font-display font-bold text-base text-slate-900">Wishlist</h3>
+      </div>
+      <button onclick="toggleWishlistDrawer(false)" class="p-2 rounded-xl hover:bg-white text-slate-500">
+        <i data-lucide="x" class="w-5 h-5"></i>
+      </button>
+    </div>
+    <div id="wishlist-items-container" class="flex-1 overflow-y-auto p-4 space-y-3"></div>
+  </aside>
+
+  <!-- CHECKOUT & WHATSAPP ORDER MODAL -->
+  <div id="checkout-modal" class="hidden fixed inset-0 z-50 bg-slate-900/55 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5 overflow-y-auto">
+    <div class="bg-white rounded-3xl max-w-2xl w-full shadow-2xl overflow-hidden my-auto">
+      <div class="p-5 bg-[#0B4523] text-white flex items-center justify-between">
+        <div>
+          <h3 class="font-display font-bold text-lg">Checkout &amp; Direct WhatsApp Order</h3>
+          <p class="text-xs text-emerald-100 mt-0.5">Fill your details &amp; items — opens WhatsApp (+91 62014 65908) automatically</p>
+        </div>
+        <button onclick="closeCheckoutModal()" class="p-2 rounded-xl bg-white/10 hover:bg-white/20 text-white">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <form id="checkout-form" onsubmit="submitCheckoutOrder(event)" class="p-5 space-y-4 max-h-[82vh] overflow-y-auto">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Full Name *</label>
+            <input id="co-name" type="text" required placeholder="Your Name" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm outline-none" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Mobile Number *</label>
+            <input id="co-mobile" type="tel" maxlength="10" required placeholder="10-digit mobile" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm tabular-nums outline-none" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Ranchi Location *</label>
+            <select id="co-area" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm outline-none">
+              <option value="Lalpur, Ranchi">Lalpur, Ranchi</option>
+              <option value="Bariatu, Ranchi">Bariatu, Ranchi</option>
+              <option value="Morabadi, Ranchi">Morabadi, Ranchi</option>
+              <option value="Doranda, Ranchi">Doranda, Ranchi</option>
+              <option value="Harmu, Ranchi">Harmu, Ranchi</option>
+              <option value="Kanke Road, Ranchi">Kanke Road, Ranchi</option>
+              <option value="Ashok Nagar, Ranchi">Ashok Nagar, Ranchi</option>
+              <option value="Hinoo, Ranchi">Hinoo, Ranchi</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Delivery Date *</label>
+            <input id="co-date" type="date" required onchange="renderCheckoutSlotCards()" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm tabular-nums outline-none" />
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Complete Address *</label>
+          <input id="co-address" type="text" required placeholder="House No., Street, Landmark" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm outline-none" />
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1.5">Delivery Slot (IST) *</label>
+          <div id="checkout-slots-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+        </div>
+
+        <div class="bg-[#FFF8E9] border border-amber-200/80 rounded-2xl p-4 space-y-2">
+          <div class="flex items-center justify-between text-xs font-bold text-[#0B4523]">
+            <span>Items &amp; Quantities</span>
+            <span>Cash on Delivery</span>
+          </div>
+          <div id="co-items-summary" class="text-xs text-slate-700 space-y-1 max-h-32 overflow-y-auto"></div>
+          <div id="co-total-summary" class="pt-2 border-t border-amber-200 flex items-center justify-between font-display font-bold text-sm text-[#0B4523] tabular-nums"></div>
+        </div>
+
+        <button type="submit" class="w-full btn-3d-orange py-3.5 rounded-2xl font-bold text-sm flex items-center justify-center gap-2">
+          <i data-lucide="message-circle" class="w-5 h-5"></i>
+          <span>Confirm Order &amp; Open WhatsApp</span>
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- PRODUCT QUICK VIEW MODAL -->
+  <div id="product-modal" class="hidden fixed inset-0 z-50 bg-slate-900/55 backdrop-blur-sm flex items-center justify-center p-4">
+    <div id="product-modal-body" class="bg-white rounded-3xl max-w-xl w-full shadow-2xl overflow-hidden"></div>
+  </div>
+
+  <!-- ACCOUNT MODAL -->
+  <div id="profile-modal" class="hidden fixed inset-0 z-50 bg-slate-900/55 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-md w-full shadow-2xl p-6 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="font-display font-bold text-lg text-[#0B4523]">Customer Details</h3>
+        <button onclick="closeProfileModal()" class="p-1.5 rounded-lg hover:bg-slate-100"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <div class="space-y-3">
+        <input id="prof-name" type="text" placeholder="Your Name" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm" />
+        <input id="prof-mobile" type="tel" maxlength="10" placeholder="10-digit Mobile" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm tabular-nums" />
+        <input id="prof-address" type="text" placeholder="Ranchi Address" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm" />
+        <button onclick="saveUserProfile()" class="w-full btn-3d-green py-3 rounded-xl font-semibold text-sm">Save</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOAST -->
+  <div id="toast-container" class="fixed bottom-20 md:bottom-6 left-1/2 -translate-x-1/2 z-50 space-y-2 pointer-events-none"></div>
+
+  <!-- Application Scripts -->
+  <script src="js/config.js"></script>
+  <script src="js/state.js"></script>
+  <script src="js/render.js"></script>
+  <script src="js/cart-wishlist.js"></script>
+  <script src="js/checkout-orders.js"></script>
+  <script src="js/admin.js"></script>
+  <script src="js/ui.js"></script>
+</body>
+</html>

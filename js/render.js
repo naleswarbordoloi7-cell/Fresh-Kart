@@ -1,0 +1,131 @@
+function renderCategories() {
+  const grid = document.getElementById('category-grid');
+  if (!grid) return;
+  grid.innerHTML = CATEGORIES.map(cat => `
+    <button onclick="openShopCategory('${cat.name}')" class="tilt-surface glass-card rounded-xl sm:rounded-3xl p-1.5 sm:p-4 text-center group transition">
+      <div class="tilt-sheen"></div>
+      <div class="w-full aspect-[4/3] rounded-lg sm:rounded-2xl overflow-hidden bg-gradient-to-br ${cat.bg} mb-1.5 sm:mb-3 border border-white/80">
+        <img src="${cat.image}" onerror="this.onerror=null;this.src='${getProductFallbackSVG(cat.name)}'" alt="${cat.name}" class="hd-photo w-full h-full object-cover object-center group-hover:scale-105 transition" />
+      </div>
+      <div class="font-display font-bold text-[9px] sm:text-sm text-[#0B4523] leading-tight line-clamp-1">${cat.name}</div>
+    </button>
+  `).join('');
+}
+
+function createProductCardHTML(p) {
+  const finalPrice = getFinalPrice(p);
+  const savedAmount = Math.max(0, p.originalPrice - finalPrice);
+  const isWishlisted = wishlist.includes(p.id);
+  const cartItem = cart.find(c => c.productId === p.id);
+  const qtyInCart = cartItem ? cartItem.qty : 0;
+  const availableToOrder = Math.max(0, p.stock - qtyInCart);
+  const isOrangeCard = p.name.toLowerCase() === 'orange';
+  const safeName = escapeHTML(p.name);
+  const safeUnit = escapeHTML(p.unit);
+  const safeFallback = getProductFallbackSVG(p.name).replace(/'/g, '%27');
+
+  return `
+    <div class="tilt-surface glass-card product-card rounded-2xl sm:rounded-3xl p-2 sm:p-3.5 flex flex-col justify-between relative ${isOrangeCard ? 'ring-1 ring-amber-300/80 bg-gradient-to-b from-amber-50/40 via-white to-white' : ''}">
+      <div class="tilt-sheen"></div>
+
+      ${p.discount > 0 ? `
+        <div class="blinkit-ribbon glimpse-sweep">
+          <span>${p.discount}%</span> OFF
+        </div>
+      ` : ''}
+
+      <!-- Wishlist Button -->
+      <button onclick="toggleWishlist('${p.id}')" class="absolute top-2 right-2 z-10 w-6 h-6 sm:w-8 sm:h-8 rounded-full bg-white/95 shadow flex items-center justify-center ${isWishlisted ? 'text-rose-600' : 'text-slate-400 hover:text-rose-500'} transition">
+        <i data-lucide="heart" class="w-3.5 h-3.5 sm:w-4 sm:h-4 ${isWishlisted ? 'fill-current' : ''}"></i>
+      </button>
+
+      <!-- Full-Frame Product Image -->
+      <div onclick="openProductModal('${p.id}')" class="cursor-pointer relative w-full aspect-[4/3] rounded-xl sm:rounded-2xl overflow-hidden ${isOrangeCard ? 'bg-gradient-to-br from-amber-50 to-orange-50' : 'bg-[#F8FAF9]'} border border-slate-100 mb-2">
+        <img src="${escapeHTML(p.image)}" onerror="this.onerror=null;this.src='${safeFallback}'" alt="${safeName}" class="hd-photo w-full h-full object-cover object-center" />
+        ${savedAmount > 0 ? `
+          <div class="absolute bottom-0 inset-x-0 bg-gradient-to-r from-[#0B4523]/92 to-[#146B32]/92 text-white text-[8px] sm:text-[10px] font-display font-bold px-2 py-0.5 text-center tabular-nums">
+            Save ₹${savedAmount}
+          </div>
+        ` : ''}
+      </div>
+
+      <!-- Info -->
+      <div class="space-y-1 flex-1 flex flex-col justify-between">
+        <div>
+          <div class="flex items-center justify-between text-[9px] sm:text-[11px] text-slate-500 tabular-nums">
+            <span>${safeUnit}</span>
+            <span class="text-amber-500 font-semibold">★ ${p.rating}</span>
+          </div>
+          <h3 onclick="openProductModal('${p.id}')" class="cursor-pointer font-display font-bold text-[11px] sm:text-sm text-[#0B4523] product-title-clamp mt-0.5 hover:text-[#FF641F] transition">
+            ${safeName}
+          </h3>
+          <div class="mt-1 text-[8.5px] sm:text-[10px] font-semibold tabular-nums ${availableToOrder > 0 ? 'text-[#146B32]' : 'text-rose-600'}">
+            ${availableToOrder > 0 ? `${p.stock} left • ${availableToOrder} orders available` : 'Out of Stock (0 left)'}
+          </div>
+        </div>
+
+        <div class="pt-1.5 border-t border-slate-100 space-y-1.5">
+          <div class="flex items-baseline gap-1.5 tabular-nums">
+            <span class="font-display font-extrabold text-xs sm:text-base text-[#0B4523]">₹${finalPrice}</span>
+            ${p.discount > 0 ? `<span class="text-[9px] sm:text-xs text-slate-400 line-through">₹${p.originalPrice}</span>` : ''}
+          </div>
+
+          ${availableToOrder <= 0 && qtyInCart === 0 ? `
+            <button disabled class="w-full py-1.5 sm:py-2 rounded-xl bg-slate-200 text-slate-500 font-display font-bold text-[10px] sm:text-xs cursor-not-allowed">
+              Sold Out
+            </button>
+          ` : qtyInCart > 0 ? `
+            <div class="flex items-center justify-between bg-[#146B32] text-white rounded-xl p-0.5 sm:p-1 tabular-nums">
+              <button onclick="updateCartQty('${p.id}', -1)" class="w-6 h-6 sm:w-7 sm:h-7 rounded-lg bg-white/15 hover:bg-white/25 font-bold text-xs flex items-center justify-center">−</button>
+              <span class="font-display font-bold text-xs sm:text-sm">${qtyInCart}</span>
+              <button onclick="updateCartQty('${p.id}', 1)" class="w-6 h-6 sm:w-7 sm:h-7 rounded-lg bg-white/15 hover:bg-white/25 font-bold text-xs flex items-center justify-center">+</button>
+            </div>
+          ` : `
+            <button onclick="addToCart('${p.id}')" class="w-full btn-3d-green py-1.5 sm:py-2 rounded-xl font-bold text-[10px] sm:text-xs">
+              Add to Cart
+            </button>
+          `}
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function renderHomeSections() {
+  const activeProducts = products.filter(p => p.active !== false);
+  const bestEl = document.getElementById('best-sellers-grid');
+  const offerEl = document.getElementById('todays-offers-grid');
+  const fruitEl = document.getElementById('fresh-fruits-grid');
+  const vegEl = document.getElementById('fresh-vegetables-grid');
+
+  if (bestEl) bestEl.innerHTML = activeProducts.filter(p => p.bestSeller).slice(0, 5).map(createProductCardHTML).join('');
+  if (offerEl) offerEl.innerHTML = activeProducts.filter(p => p.todayOffer).slice(0, 5).map(createProductCardHTML).join('');
+  if (fruitEl) fruitEl.innerHTML = activeProducts.filter(p => p.category === 'Fruits' || p.category === 'Seasonal Fruits').slice(0, 5).map(createProductCardHTML).join('');
+  if (vegEl) vegEl.innerHTML = activeProducts.filter(p => p.category === 'Vegetables' || p.category === 'Organic Products').slice(0, 5).map(createProductCardHTML).join('');
+}
+
+function renderShopView() {
+  const grid = document.getElementById('shop-products-grid');
+  if (!grid) return;
+
+  const catFilter = document.getElementById('shop-category-filter')?.value || 'All';
+  const maxPrice = Number(document.getElementById('shop-price-filter')?.value || 9999);
+  const sortBy = document.getElementById('shop-sort-filter')?.value || 'featured';
+
+  let list = products.filter(p => p.active !== false);
+  if (catFilter !== 'All') list = list.filter(p => p.category === catFilter);
+  list = list.filter(p => getFinalPrice(p) <= maxPrice);
+  if (globalSearchQuery) {
+    list = list.filter(p => p.name.toLowerCase().includes(globalSearchQuery) || p.category.toLowerCase().includes(globalSearchQuery));
+  }
+
+  if (sortBy === 'price-asc') list.sort((a, b) => getFinalPrice(a) - getFinalPrice(b));
+  if (sortBy === 'price-desc') list.sort((a, b) => getFinalPrice(b) - getFinalPrice(a));
+  if (sortBy === 'discount') list.sort((a, b) => (b.discount || 0) - (a.discount || 0));
+
+  grid.innerHTML = list.length
+    ? list.map(createProductCardHTML).join('')
+    : `<div class="col-span-full glass-panel rounded-3xl p-8 text-center text-slate-500 text-sm">No products match your filter.</div>`;
+  if (window.lucide) lucide.createIcons();
+  initSmooth3DTilt();
+}
