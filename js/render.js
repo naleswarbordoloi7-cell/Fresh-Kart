@@ -42,11 +42,6 @@ function createProductCardHTML(p) {
       <!-- Full-Frame Product Image -->
       <div onclick="openProductModal('${p.id}')" class="cursor-pointer relative w-full aspect-[4/3] rounded-xl sm:rounded-2xl overflow-hidden ${isOrangeCard ? 'bg-gradient-to-br from-amber-50 to-orange-50' : 'bg-[#F8FAF9]'} border border-slate-100 mb-2">
         <img src="${escapeHTML(p.image)}" onerror="this.onerror=null;this.src='${safeFallback}'" alt="${safeName}" class="hd-photo w-full h-full object-cover object-center" />
-        ${savedAmount > 0 ? `
-          <div class="absolute bottom-0 inset-x-0 bg-gradient-to-r from-[#0B4523]/92 to-[#146B32]/92 text-white text-[8px] sm:text-[10px] font-display font-bold px-2 py-0.5 text-center tabular-nums">
-            Save ₹${savedAmount}
-          </div>
-        ` : ''}
       </div>
 
       <!-- Info -->
@@ -65,9 +60,16 @@ function createProductCardHTML(p) {
         </div>
 
         <div class="pt-1.5 border-t border-slate-100 space-y-1.5">
-          <div class="flex items-baseline gap-1.5 tabular-nums">
-            <span class="font-display font-extrabold text-xs sm:text-base text-[#0B4523]">₹${finalPrice}</span>
-            ${p.discount > 0 ? `<span class="text-[9px] sm:text-xs text-slate-400 line-through">₹${p.originalPrice}</span>` : ''}
+          <div class="flex flex-wrap items-center justify-between gap-1 tabular-nums">
+            <div class="flex items-baseline gap-1.5">
+              <span class="font-display font-extrabold text-xs sm:text-base text-[#0B4523]">₹${finalPrice}</span>
+              ${p.discount > 0 ? `<span class="text-[9px] sm:text-xs text-slate-400 line-through">₹${p.originalPrice}</span>` : ''}
+            </div>
+            ${savedAmount > 0 ? `
+              <span class="inline-flex items-center gap-0.5 px-1.5 sm:px-2 py-0.5 rounded-md bg-gradient-to-r from-[#FFF3CD] to-[#FFE69C] border border-amber-300/90 text-[#92400E] font-display font-extrabold text-[8.5px] sm:text-[11px] shadow-xs">
+                You Save ₹${savedAmount}
+              </span>
+            ` : ''}
           </div>
 
           ${availableToOrder <= 0 && qtyInCart === 0 ? `
