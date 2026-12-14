@@ -3,7 +3,7 @@ const HOST = process.env.HOST || '0.0.0.0';
 
 const ADMIN_CONFIG = {
   allowedEmail: 'freshkartranchi@gmail.com',
-  ownerPin: '65908'
+  ownerPin: process.env.ADMIN_PIN || '65908'
 };
 
 const DEFAULT_PRODUCTS = [

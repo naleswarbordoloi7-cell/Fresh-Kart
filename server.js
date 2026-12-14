@@ -3,7 +3,7 @@ const cors = require('cors');
 const path = require('path');
 
 const { PORT, HOST } = require('./backend/config');
-require('./backend/db');
+const { USE_POSTGRES, initDatabase } = require('./backend/db');
 const publicRoutes = require('./backend/routes/public');
 const adminRoutes = require('./backend/routes/admin');
 
@@ -24,6 +24,14 @@ app.get('/', (req, res) => {
   res.sendFile(path.join(__dirname, 'index.html'));
 });
 
-app.listen(PORT, HOST, () => {
-  console.log(`Fresh Kart Backend & App running at http://localhost:${PORT}`);
-});
+initDatabase()
+  .then(() => {
+    app.listen(PORT, HOST, () => {
+      const mode = USE_POSTGRES ? 'Supabase PostgreSQL' : 'Local SQLite';
+      console.log(`Fresh Kart Server (${mode}) running at http://localhost:${PORT}`);
+    });
+  })
+  .catch((err) => {
+    console.error('Database startup error:', err);
+    process.exit(1);
+  });
