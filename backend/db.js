@@ -451,6 +451,10 @@ async function updateOrderStatus(id, status) {
         for (const it of order.items_json || []) {
           await client.query('UPDATE products SET stock = stock + $1 WHERE id = $2', [it.qty, it.id]);
         }
+      } else if (order.status === 'Cancelled' && status !== 'Cancelled') {
+        for (const it of order.items_json || []) {
+          await client.query('UPDATE products SET stock = GREATEST(0, stock - $1) WHERE id = $2', [it.qty, it.id]);
+        }
       }
       await client.query('UPDATE orders SET status = $1 WHERE id = $2', [status, id]);
       await client.query('COMMIT');
@@ -470,6 +474,11 @@ async function updateOrderStatus(id, status) {
       const items = JSON.parse(order.itemsJson || '[]');
       for (const it of items) {
         sqliteDb.prepare('UPDATE products SET stock = stock + ? WHERE id = ?').run(it.qty, it.id);
+      }
+    } else if (order.status === 'Cancelled' && status !== 'Cancelled') {
+      const items = JSON.parse(order.itemsJson || '[]');
+      for (const it of items) {
+        sqliteDb.prepare('UPDATE products SET stock = MAX(0, stock - ?) WHERE id = ?').run(it.qty, it.id);
       }
     }
     sqliteDb.prepare('UPDATE orders SET status = ? WHERE id = ?').run(status, id);
@@ -503,7 +512,8 @@ async function updateProduct(id, fields) {
       stock: 'stock',
       active: 'active',
       bestSeller: 'best_seller',
-      todayOffer: 'today_offer'
+      todayOffer: 'today_offer',
+      image: 'image'
     };
     const updates = [];
     const values = [];
@@ -520,7 +530,7 @@ async function updateProduct(id, fields) {
     return { empty: false, found: result.rowCount > 0 };
   }
 
-  const allowedFields = ['originalPrice', 'discount', 'stock', 'active', 'bestSeller', 'todayOffer'];
+  const allowedFields = ['originalPrice', 'discount', 'stock', 'active', 'bestSeller', 'todayOffer', 'image'];
   const updates = [];
   const values = [];
   for (const field of allowedFields) {

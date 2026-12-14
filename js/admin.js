@@ -267,22 +267,33 @@ function renderAdminView() {
   } else if (currentAdminTab === 'products') {
     area.innerHTML = `
       <div class="space-y-4">
-        <form onsubmit="adminAddProduct(event)" class="glass-panel rounded-3xl p-5 grid grid-cols-1 sm:grid-cols-5 gap-3 items-end">
-          <input id="adm-new-name" required placeholder="Product Name" class="px-3 py-2 rounded-xl border border-slate-200 text-sm" />
-          <select id="adm-new-cat" class="px-3 py-2 rounded-xl border border-slate-200 text-sm">
-            <option>Fruits</option><option>Vegetables</option><option>Seasonal Fruits</option><option>Organic Products</option><option>Combo Packs</option>
-          </select>
-          <input id="adm-new-unit" required placeholder="Unit (1 kg)" class="px-3 py-2 rounded-xl border border-slate-200 text-sm" />
-          <div class="flex gap-2">
-            <input id="adm-new-price" type="number" min="1" required placeholder="Price" class="w-1/2 px-3 py-2 rounded-xl border border-slate-200 text-sm" />
-            <input id="adm-new-stock" type="number" min="0" required placeholder="Stock" class="w-1/2 px-3 py-2 rounded-xl border border-slate-200 text-sm" />
+        <form onsubmit="adminAddProduct(event)" class="glass-panel rounded-3xl p-5 space-y-3">
+          <div class="grid grid-cols-1 sm:grid-cols-6 gap-3 items-end">
+            <input id="adm-new-name" required placeholder="Product Name" class="px-3 py-2 rounded-xl border border-slate-200 text-sm" />
+            <select id="adm-new-cat" class="px-3 py-2 rounded-xl border border-slate-200 text-sm">
+              <option>Fruits</option><option>Vegetables</option><option>Seasonal Fruits</option><option>Organic Products</option><option>Combo Packs</option>
+            </select>
+            <input id="adm-new-unit" required placeholder="Unit (1 kg)" class="px-3 py-2 rounded-xl border border-slate-200 text-sm" />
+            <div class="flex gap-2">
+              <input id="adm-new-price" type="number" min="1" required placeholder="Price" class="w-1/2 px-3 py-2 rounded-xl border border-slate-200 text-sm" />
+              <input id="adm-new-stock" type="number" min="0" required placeholder="Stock" class="w-1/2 px-3 py-2 rounded-xl border border-slate-200 text-sm" />
+            </div>
+            <input id="adm-new-img-url" type="url" placeholder="Photo URL (optional)" class="px-3 py-2 rounded-xl border border-slate-200 text-sm" />
+            <div class="flex gap-2 items-center">
+              <label class="flex-1 cursor-pointer px-3 py-2 rounded-xl border border-dashed border-emerald-400 bg-emerald-50/70 hover:bg-emerald-100/70 text-[11px] font-semibold text-[#0B4523] text-center truncate transition">
+                <span id="adm-new-file-label">📁 Upload Photo</span>
+                <input id="adm-new-img-file" type="file" accept="image/*" onchange="handleAdminNewImageFile(this)" class="hidden" />
+              </label>
+              <button type="submit" class="btn-3d-green py-2.5 px-4 rounded-xl font-bold text-xs shrink-0">+ Add</button>
+            </div>
           </div>
-          <button type="submit" class="btn-3d-green py-2.5 px-4 rounded-xl font-bold text-xs">+ Add Product</button>
+          <input id="adm-new-img-data" type="hidden" value="" />
         </form>
         <div class="glass-panel rounded-3xl p-5 overflow-x-auto">
           <table class="w-full text-left text-xs sm:text-sm tabular-nums">
             <thead>
               <tr class="border-b border-slate-200 text-slate-500 font-display uppercase text-xs">
+                <th class="py-2 pr-3">Photo</th>
                 <th class="py-2 pr-3">Name</th>
                 <th class="py-2 pr-3">Available</th>
                 <th class="py-2 pr-3">Price</th>
@@ -303,6 +314,18 @@ function renderAdminView() {
                       : '<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">In Stock</span>';
                 return `
                   <tr class="${isActive ? '' : 'opacity-65 bg-slate-50/70'}">
+                    <td class="py-2.5 pr-3">
+                      <div class="flex items-center gap-2.5">
+                        <img src="${escapeHTML(p.image || '')}" onerror="this.src='https://placehold.co/100x100/FFF8E9/146B32?text=Item'" alt="${escapeHTML(p.name)}" class="w-11 h-11 rounded-xl object-cover border border-slate-200 shrink-0 bg-white" />
+                        <div class="flex flex-col gap-1">
+                          <label class="cursor-pointer px-2 py-0.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-[#146B32] text-[10px] font-bold text-center border border-emerald-200 transition">
+                            Change Photo
+                            <input type="file" accept="image/*" onchange="handleAdminRowImageUpload('${p.id}', this)" class="hidden" />
+                          </label>
+                          <button type="button" onclick="promptAdminImageUrl('${p.id}', this)" class="px-2 py-0.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[10px] font-semibold transition">Paste URL</button>
+                        </div>
+                      </div>
+                    </td>
                     <td class="py-2.5 pr-3">
                       <div class="font-bold">${escapeHTML(p.name)}</div>
                       <div class="mt-0.5">${stockLabel}</div>
@@ -334,9 +357,15 @@ function renderAdminView() {
             <div class="glass-card rounded-3xl p-6 space-y-3">
               <div class="flex items-center justify-between">
                 <div><h3 class="font-display font-bold text-base text-[#0B4523]">${s.label}</h3><p class="text-xs text-slate-500">${s.time}</p></div>
-                <input type="checkbox" ${s.enabled ? 'checked' : ''} onchange="updateSlotConfig('${key}', 'enabled', this.checked)" class="w-4 h-4 accent-[#146B32]" />
+                <label class="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700 cursor-pointer">
+                  <input type="checkbox" ${s.enabled ? 'checked' : ''} onchange="updateSlotConfig('${key}', 'enabled', this.checked)" class="w-4 h-4 accent-[#146B32]" />
+                  <span>Active</span>
+                </label>
               </div>
-              <input type="number" min="1" value="${s.capacity}" onchange="updateSlotConfig('${key}', 'capacity', Number(this.value))" class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm" />
+              <div>
+                <label class="block text-[11px] font-semibold text-slate-500 mb-1">Max Orders Per Slot:</label>
+                <input type="number" min="1" max="500" value="${s.capacity}" onchange="updateSlotConfig('${key}', 'capacity', Number(this.value))" class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm" />
+              </div>
             </div>
           `;
         }).join('')}
@@ -360,6 +389,12 @@ async function adminUpdateOrderStatus(orderId, nextStatus) {
       if (p) p.stock += it.qty;
     });
     saveState(STORAGE_KEYS.PRODUCTS, products);
+  } else if (order.status === 'Cancelled' && nextStatus !== 'Cancelled') {
+    order.items.forEach(it => {
+      const p = products.find(prod => prod.id === it.id);
+      if (p) p.stock = Math.max(0, p.stock - it.qty);
+    });
+    saveState(STORAGE_KEYS.PRODUCTS, products);
   }
   order.status = nextStatus;
   saveState(STORAGE_KEYS.ORDERS, orders);
@@ -374,9 +409,13 @@ async function updateProductField(productId, field, value) {
   if (!p) return;
 
   const isBooleanField = field === 'active' || field === 'bestSeller' || field === 'todayOffer';
+  const isStringField = field === 'image';
   let sanitized = value;
   if (isBooleanField) {
     sanitized = Boolean(value);
+  } else if (isStringField) {
+    sanitized = String(value || '').trim();
+    if (!sanitized) return showToast('Please enter a valid image URL or upload a photo', 'warn');
   } else {
     if (!Number.isFinite(value)) return showToast('Please enter a valid number', 'warn');
     if (field === 'originalPrice') sanitized = Math.max(1, Math.round(value));
@@ -395,6 +434,84 @@ async function updateProductField(productId, field, value) {
   showToast(`Updated ${p.name}`);
 }
 
+function compressAndReadImage(file, callback) {
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = function (ev) {
+    const img = new Image();
+    img.onload = function () {
+      const maxDim = 720;
+      let w = img.width;
+      let h = img.height;
+      if (w > maxDim || h > maxDim) {
+        if (w > h) {
+          h = Math.round((h * maxDim) / w);
+          w = maxDim;
+        } else {
+          w = Math.round((w * maxDim) / h);
+          h = maxDim;
+        }
+      }
+      const canvas = document.createElement('canvas');
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(img, 0, 0, w, h);
+      callback(canvas.toDataURL('image/jpeg', 0.82));
+    };
+    img.src = ev.target.result;
+  };
+  reader.readAsDataURL(file);
+}
+
+function handleAdminNewImageFile(input) {
+  const file = input.files && input.files[0];
+  if (!file) return;
+  compressAndReadImage(file, (dataUrl) => {
+    const hiddenEl = document.getElementById('adm-new-img-data');
+    if (hiddenEl) hiddenEl.value = dataUrl;
+    const lbl = document.getElementById('adm-new-file-label');
+    if (lbl) lbl.textContent = '✓ Photo Ready';
+    showToast('Photo loaded & ready to add!');
+  });
+}
+
+function handleAdminRowImageUpload(productId, input) {
+  const file = input.files && input.files[0];
+  if (!file) return;
+  compressAndReadImage(file, async (dataUrl) => {
+    await updateProductField(productId, 'image', dataUrl);
+  });
+}
+
+function promptAdminImageUrl(productId, btn) {
+  const cell = btn.closest('td');
+  const existing = cell.querySelector('.inline-url-box');
+  if (existing) {
+    existing.remove();
+    return;
+  }
+  const prod = products.find(p => p.id === productId);
+  const currentUrl = prod && !String(prod.image || '').startsWith('data:') ? prod.image : '';
+  const box = document.createElement('div');
+  box.className = 'inline-url-box mt-2 flex gap-1 items-center';
+  box.innerHTML = `
+    <input type="url" id="url-input-${productId}" value="${escapeHTML(currentUrl || '')}" placeholder="https://..." class="w-36 px-2 py-1 rounded-lg border border-slate-300 text-[11px] bg-white focus:outline-none focus:border-[#146B32]" />
+    <button type="button" onclick="applyAdminImageUrl('${productId}')" class="px-2 py-1 rounded-lg bg-[#146B32] text-white text-[10px] font-bold">Save</button>
+  `;
+  cell.appendChild(box);
+  const inputEl = document.getElementById(`url-input-${productId}`);
+  if (inputEl) inputEl.focus();
+}
+
+async function applyAdminImageUrl(productId) {
+  const input = document.getElementById(`url-input-${productId}`);
+  if (!input) return;
+  const url = input.value.trim();
+  if (!url) return showToast('Please enter a valid photo URL', 'warn');
+  await updateProductField(productId, 'image', url);
+}
+
 async function adminAddProduct(e) {
   e.preventDefault();
   if (!isAdminAuthenticated()) return showToast('Owner Gmail OTP login required!', 'warn');
@@ -403,9 +520,14 @@ async function adminAddProduct(e) {
   const unit = document.getElementById('adm-new-unit').value.trim();
   const originalPrice = Number(document.getElementById('adm-new-price').value);
   const stock = Number(document.getElementById('adm-new-stock').value);
+  const imgData = (document.getElementById('adm-new-img-data')?.value || '').trim();
+  const imgUrl = (document.getElementById('adm-new-img-url')?.value || '').trim();
   if (!name || !unit || !Number.isFinite(originalPrice) || originalPrice < 1 || !Number.isFinite(stock) || stock < 0) {
     return showToast('Enter valid product price and stock', 'warn');
   }
+
+  const customImg = imgData || imgUrl || 'https://images.unsplash.com/photo-1610832958506-aa56368176cf?auto=format&fit=crop&w=1000&q=92';
+  const defaultDesc = `Fresh ${name} from Sah Fruits for Ranchi delivery.`;
 
   const apiRes = await adminApiRequest('/admin/products', 'POST', {
     name,
@@ -413,7 +535,9 @@ async function adminAddProduct(e) {
     unit,
     originalPrice: Math.round(originalPrice),
     discount: 15,
-    stock: Math.round(stock)
+    stock: Math.round(stock),
+    description: defaultDesc,
+    image: customImg
   });
   if (!apiRes.ok) return;
 
@@ -430,8 +554,8 @@ async function adminAddProduct(e) {
     active: true,
     bestSeller: true,
     todayOffer: true,
-    description: `Fresh ${name} for Ranchi delivery.`,
-    image: 'https://images.unsplash.com/photo-1610832958506-aa56368176cf?auto=format&fit=crop&w=1000&q=92'
+    description: defaultDesc,
+    image: customImg
   };
 
   products.unshift(newProd);

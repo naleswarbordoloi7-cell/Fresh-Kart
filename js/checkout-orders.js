@@ -73,8 +73,6 @@ function closeCheckoutModal() {
 function renderCheckoutSlotCards() {
   const grid = document.getElementById('checkout-slots-grid');
   const dateVal = document.getElementById('co-date')?.value || getTodayISTDateString();
-  const isToday = dateVal === getTodayISTDateString();
-  const istHour = getCurrentISTHour();
 
   const slotStates = ['morning', 'evening'].map(key => {
     const s = slotsConfig[key] || DEFAULT_SLOTS[key];
@@ -83,9 +81,8 @@ function renderCheckoutSlotCards() {
       ? Number(slotBookings[bookingKey] || 0)
       : orders.filter(o => o.deliveryDate === dateVal && o.slotKey === key && o.status !== 'Cancelled').length;
     const remainingCap = Math.max(0, s.capacity - bookedCount);
-    const passedToday = isToday && istHour >= s.cutoffHour;
-    const disabled = !s.enabled || remainingCap === 0 || passedToday;
-    return { key, s, remainingCap, passedToday, disabled };
+    const disabled = !s.enabled || remainingCap === 0;
+    return { key, s, remainingCap, disabled };
   });
 
   const activeChoice = slotStates.find(st => st.key === selectedSlotKey && !st.disabled)
@@ -93,15 +90,13 @@ function renderCheckoutSlotCards() {
     || null;
   selectedSlotKey = activeChoice ? activeChoice.key : null;
 
-  grid.innerHTML = slotStates.map(({ key, s, remainingCap, passedToday, disabled }) => {
+  grid.innerHTML = slotStates.map(({ key, s, remainingCap, disabled }) => {
     const isSelected = !disabled && selectedSlotKey === key;
     const statusText = !s.enabled
       ? 'Disabled by Admin'
-      : passedToday
-        ? 'Slot Closed for Today (IST)'
-        : remainingCap === 0
-          ? 'Slot Full'
-          : `${remainingCap} slots left`;
+      : remainingCap === 0
+        ? 'Slot Full'
+        : `${remainingCap} slots left`;
 
     return `
       <div onclick="${disabled ? '' : `selectDeliverySlot('${key}')`}" class="p-3.5 rounded-2xl border-2 transition ${disabled ? 'bg-slate-100 border-slate-200 opacity-60 cursor-not-allowed' : isSelected ? 'bg-[#EAF7ED] border-[#146B32] cursor-pointer shadow-sm' : 'bg-white border-slate-200 hover:border-emerald-300 cursor-pointer'}">
@@ -162,13 +157,12 @@ async function submitCheckoutOrder(e) {
   }
 
   const slot = slotsConfig[selectedSlotKey] || DEFAULT_SLOTS[selectedSlotKey];
-  const isToday = deliveryDate === todayStr;
   const bookingKey = `${deliveryDate}|${selectedSlotKey}`;
   const bookedCount = BACKEND_CONFIG.USE_REMOTE_BACKEND
     ? Number(slotBookings[bookingKey] || 0)
     : orders.filter(o => o.deliveryDate === deliveryDate && o.slotKey === selectedSlotKey && o.status !== 'Cancelled').length;
-  if (!slot.enabled || bookedCount >= slot.capacity || (isToday && getCurrentISTHour() >= slot.cutoffHour)) {
-    return showToast('Selected delivery slot is closed or full. Please pick another slot or date.', 'warn');
+  if (!slot.enabled || bookedCount >= slot.capacity) {
+    return showToast('Selected delivery slot is disabled or full. Please pick another slot or date.', 'warn');
   }
 
   const { subtotal, deliveryFee, grandTotal, detailedItems } = getCartTotals();

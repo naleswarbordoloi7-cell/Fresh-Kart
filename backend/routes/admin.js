@@ -162,7 +162,7 @@ router.post('/products', verifyOwner, async (req, res) => {
       originalPrice: Math.round(parsedPrice),
       discount: Number.isFinite(parsedDiscount) ? Math.min(95, Math.max(0, Math.round(parsedDiscount))) : 15,
       stock: Math.round(parsedStock),
-      description: description || `Fresh ${name} for Ranchi delivery.`,
+      description: description || `Fresh ${name} from Sah Fruits for Ranchi delivery.`,
       image: image || 'https://images.unsplash.com/photo-1610832958506-aa56368176cf?auto=format&fit=crop&w=1000&q=92'
     });
     res.status(201).json({ success: true, product });
@@ -171,7 +171,7 @@ router.post('/products', verifyOwner, async (req, res) => {
   }
 });
 
-// 7. Admin: Update Product Price / Discount / Stock
+// 7. Admin: Update Product Price / Discount / Stock / Image
 router.patch('/products/:id', verifyOwner, async (req, res) => {
   const allowedFields = ['originalPrice', 'discount', 'stock', 'active', 'bestSeller', 'todayOffer'];
   const sanitized = {};
@@ -188,6 +188,14 @@ router.patch('/products/:id', verifyOwner, async (req, res) => {
         sanitized[field] = num;
       }
     }
+  }
+
+  if (req.body.image !== undefined) {
+    const imgVal = typeof req.body.image === 'string' ? req.body.image.trim() : '';
+    if (!imgVal) {
+      return res.status(400).json({ success: false, message: 'Invalid value for image' });
+    }
+    sanitized.image = imgVal;
   }
 
   try {

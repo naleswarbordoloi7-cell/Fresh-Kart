@@ -11,7 +11,7 @@ const adminRoutes = require('./backend/routes/admin');
 const app = express();
 
 app.use(cors());
-app.use(express.json());
+app.use(express.json({ limit: '2mb' }));
 
 // Disable caching on API routes so every device always sees live database state
 app.use('/api', (req, res, next) => {
