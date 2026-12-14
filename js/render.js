@@ -20,12 +20,13 @@ function createProductCardHTML(p) {
   const qtyInCart = cartItem ? cartItem.qty : 0;
   const availableToOrder = Math.max(0, p.stock - qtyInCart);
   const isOrangeCard = p.name.toLowerCase() === 'orange';
+  const isZoneAvailable = checkLocationServiceability(userProfile.location).available;
   const safeName = escapeHTML(p.name);
   const safeUnit = escapeHTML(p.unit);
   const safeFallback = getProductFallbackSVG(p.name).replace(/'/g, '%27');
 
   return `
-    <div class="tilt-surface glass-card product-card rounded-2xl sm:rounded-3xl p-2 sm:p-3.5 flex flex-col justify-between relative ${isOrangeCard ? 'ring-1 ring-amber-300/80 bg-gradient-to-b from-amber-50/40 via-white to-white' : ''}">
+    <div class="tilt-surface glass-card product-card rounded-xl sm:rounded-3xl p-1.5 sm:p-3.5 flex flex-col justify-between relative min-w-0 ${isOrangeCard ? 'ring-1 ring-amber-300/80 bg-gradient-to-b from-amber-50/40 via-white to-white' : ''}">
       <div class="tilt-sheen"></div>
 
       ${p.discount > 0 ? `
@@ -35,55 +36,58 @@ function createProductCardHTML(p) {
       ` : ''}
 
       <!-- Wishlist Button -->
-      <button onclick="toggleWishlist('${p.id}')" class="absolute top-2 right-2 z-10 w-6 h-6 sm:w-8 sm:h-8 rounded-full bg-white/95 shadow flex items-center justify-center ${isWishlisted ? 'text-rose-600' : 'text-slate-400 hover:text-rose-500'} transition">
-        <i data-lucide="heart" class="w-3.5 h-3.5 sm:w-4 sm:h-4 ${isWishlisted ? 'fill-current' : ''}"></i>
+      <button onclick="toggleWishlist('${p.id}')" class="absolute top-1.5 right-1.5 sm:top-2 sm:right-2 z-10 w-5 h-5 sm:w-8 sm:h-8 rounded-full bg-white/95 shadow flex items-center justify-center ${isWishlisted ? 'text-rose-600' : 'text-slate-400 hover:text-rose-500'} transition">
+        <i data-lucide="heart" class="w-3 h-3 sm:w-4 sm:h-4 ${isWishlisted ? 'fill-current' : ''}"></i>
       </button>
 
       <!-- Full-Frame Product Image -->
-      <div onclick="openProductModal('${p.id}')" class="cursor-pointer relative w-full aspect-[4/3] rounded-xl sm:rounded-2xl overflow-hidden ${isOrangeCard ? 'bg-gradient-to-br from-amber-50 to-orange-50' : 'bg-[#F8FAF9]'} border border-slate-100 mb-2">
+      <div onclick="openProductModal('${p.id}')" class="cursor-pointer relative w-full aspect-[4/3] rounded-lg sm:rounded-2xl overflow-hidden ${isOrangeCard ? 'bg-gradient-to-br from-amber-50 to-orange-50' : 'bg-[#F8FAF9]'} border border-slate-100 mb-1.5 sm:mb-2">
         <img src="${escapeHTML(p.image)}" onerror="this.onerror=null;this.src='${safeFallback}'" alt="${safeName}" class="hd-photo w-full h-full object-cover object-center" />
       </div>
 
       <!-- Info -->
-      <div class="space-y-1 flex-1 flex flex-col justify-between">
-        <div>
-          <div class="flex items-center justify-between text-[9px] sm:text-[11px] text-slate-500 tabular-nums">
-            <span>${safeUnit}</span>
-            <span class="text-amber-500 font-semibold">★ ${p.rating}</span>
+      <div class="space-y-1 flex-1 flex flex-col justify-between min-w-0">
+        <div class="min-w-0">
+          <div class="flex items-center justify-between text-[8.5px] sm:text-[11px] text-slate-500 tabular-nums">
+            <span class="truncate">${safeUnit}</span>
+            <span class="text-amber-500 font-semibold shrink-0">★ ${p.rating}</span>
           </div>
-          <h3 onclick="openProductModal('${p.id}')" class="cursor-pointer font-display font-bold text-[11px] sm:text-sm text-[#0B4523] product-title-clamp mt-0.5 hover:text-[#FF641F] transition">
+          <h3 onclick="openProductModal('${p.id}')" class="cursor-pointer font-display font-bold text-[10.5px] sm:text-sm text-[#0B4523] product-title-clamp mt-0.5 hover:text-[#FF641F] transition">
             ${safeName}
           </h3>
-          <div class="mt-1 text-[8.5px] sm:text-[10px] font-semibold tabular-nums ${availableToOrder > 0 ? 'text-[#146B32]' : 'text-rose-600'}">
-            ${availableToOrder > 0 ? `${p.stock} left • ${availableToOrder} orders available` : 'Out of Stock (0 left)'}
+          <div class="mt-0.5 sm:mt-1 text-[8px] sm:text-[10px] font-semibold tabular-nums leading-tight ${availableToOrder > 0 ? 'text-[#146B32]' : 'text-rose-600'}">
+            ${availableToOrder > 0 ? `${p.stock} left • ${availableToOrder} orders` : 'Out of Stock'}
           </div>
         </div>
 
-        <div class="pt-1.5 border-t border-slate-100 space-y-1.5">
-          <div class="flex flex-wrap items-center justify-between gap-1 tabular-nums">
-            <div class="flex items-baseline gap-1.5">
-              <span class="font-display font-extrabold text-xs sm:text-base text-[#0B4523]">₹${finalPrice}</span>
-              ${p.discount > 0 ? `<span class="text-[9px] sm:text-xs text-slate-400 line-through">₹${p.originalPrice}</span>` : ''}
+        <div class="pt-1 sm:pt-1.5 border-t border-slate-100 space-y-1 sm:space-y-1.5">
+          <div class="flex flex-wrap items-center justify-between gap-0.5 sm:gap-1 tabular-nums">
+            <div class="flex items-baseline gap-1">
+              <span class="font-display font-extrabold text-[11px] sm:text-base text-[#0B4523]">₹${finalPrice}</span>
+              ${p.discount > 0 ? `<span class="text-[8.5px] sm:text-xs text-slate-400 line-through">₹${p.originalPrice}</span>` : ''}
             </div>
             ${savedAmount > 0 ? `
-              <span class="inline-flex items-center gap-0.5 px-1.5 sm:px-2 py-0.5 rounded-md bg-gradient-to-r from-[#FFF3CD] to-[#FFE69C] border border-amber-300/90 text-[#92400E] font-display font-extrabold text-[8.5px] sm:text-[11px] shadow-xs">
-                You Save ₹${savedAmount}
+              <span class="inline-flex items-center px-1 sm:px-2 py-0.5 rounded bg-gradient-to-r from-[#FFF3CD] to-[#FFE69C] border border-amber-300/90 text-[#92400E] font-display font-extrabold text-[7.5px] sm:text-[11px] leading-none">
+                Save ₹${savedAmount}
               </span>
             ` : ''}
           </div>
-
-          ${availableToOrder <= 0 && qtyInCart === 0 ? `
-            <button disabled class="w-full py-1.5 sm:py-2 rounded-xl bg-slate-200 text-slate-500 font-display font-bold text-[10px] sm:text-xs cursor-not-allowed">
+          ${!isZoneAvailable ? `
+            <button disabled class="w-full py-1 sm:py-2 rounded-lg sm:rounded-xl bg-rose-50 border border-rose-200 text-rose-700 font-display font-bold text-[8.5px] sm:text-xs cursor-not-allowed">
+              Unavailable
+            </button>
+          ` : availableToOrder <= 0 && qtyInCart === 0 ? `
+            <button disabled class="w-full py-1 sm:py-2 rounded-lg sm:rounded-xl bg-slate-200 text-slate-500 font-display font-bold text-[9px] sm:text-xs cursor-not-allowed">
               Sold Out
             </button>
           ` : qtyInCart > 0 ? `
-            <div class="flex items-center justify-between bg-[#146B32] text-white rounded-xl p-0.5 sm:p-1 tabular-nums">
-              <button onclick="updateCartQty('${p.id}', -1)" class="w-6 h-6 sm:w-7 sm:h-7 rounded-lg bg-white/15 hover:bg-white/25 font-bold text-xs flex items-center justify-center">−</button>
-              <span class="font-display font-bold text-xs sm:text-sm">${qtyInCart}</span>
-              <button onclick="updateCartQty('${p.id}', 1)" class="w-6 h-6 sm:w-7 sm:h-7 rounded-lg bg-white/15 hover:bg-white/25 font-bold text-xs flex items-center justify-center">+</button>
+            <div class="flex items-center justify-between bg-[#146B32] text-white rounded-lg sm:rounded-xl p-0.5 sm:p-1 tabular-nums">
+              <button onclick="updateCartQty('${p.id}', -1)" class="w-5 h-5 sm:w-7 sm:h-7 rounded bg-white/15 hover:bg-white/25 font-bold text-xs flex items-center justify-center">−</button>
+              <span class="font-display font-bold text-[11px] sm:text-sm">${qtyInCart}</span>
+              <button onclick="updateCartQty('${p.id}', 1)" class="w-5 h-5 sm:w-7 sm:h-7 rounded bg-white/15 hover:bg-white/25 font-bold text-xs flex items-center justify-center">+</button>
             </div>
           ` : `
-            <button onclick="addToCart('${p.id}')" class="w-full btn-3d-green py-1.5 sm:py-2 rounded-xl font-bold text-[10px] sm:text-xs">
+            <button onclick="addToCart('${p.id}')" class="w-full btn-3d-green py-1 sm:py-2 rounded-lg sm:rounded-xl font-bold text-[9.5px] sm:text-xs">
               Add to Cart
             </button>
           `}

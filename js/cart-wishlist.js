@@ -1,4 +1,7 @@
 function addToCart(productId) {
+  if (!checkLocationServiceability(userProfile.location).available) {
+    return showToast('Delivery Unavailable at selected location. Choose a valid Ranchi PIN code.', 'warn');
+  }
   const p = products.find(prod => prod.id === productId);
   if (!p) return;
   const existing = cart.find(c => c.productId === productId);
@@ -74,7 +77,7 @@ function getCartTotals() {
     subtotal += lineTotal;
     detailedItems.push({ ...p, qty: item.qty, unitPrice, lineTotal });
   });
-  const deliveryFee = subtotal === 0 ? 0 : subtotal >= 300 ? 0 : 25;
+  const deliveryFee = subtotal === 0 ? 0 : subtotal >= 200 ? 0 : 25;
   const grandTotal = subtotal + deliveryFee;
   return { subtotal, deliveryFee, grandTotal, detailedItems };
 }
@@ -87,11 +90,14 @@ function renderCartDrawer() {
 
   const { subtotal, deliveryFee, grandTotal, detailedItems } = getCartTotals();
 
-  if (subtotal >= 300) {
+  if (subtotal > 0 && subtotal < 100) {
+    const minRem = 100 - subtotal;
+    banner.innerHTML = `⚠️ Minimum order for delivery is <strong class="tabular-nums">₹100</strong>. Add <strong class="tabular-nums">₹${minRem}</strong> more to proceed.`;
+  } else if (subtotal >= 200) {
     banner.innerHTML = `🎉 Yay! You unlocked <strong>FREE Delivery</strong> in Ranchi!`;
   } else {
-    const rem = Math.max(0, 300 - subtotal);
-    banner.innerHTML = `Add <strong class="tabular-nums">₹${rem}</strong> more for <strong>FREE Delivery</strong> (₹25 fee below ₹300)`;
+    const rem = Math.max(0, 200 - subtotal);
+    banner.innerHTML = `Add <strong class="tabular-nums">₹${rem}</strong> more for <strong>FREE Delivery</strong> (₹25 fee below ₹200)`;
   }
 
   if (detailedItems.length === 0) {
@@ -121,10 +127,16 @@ function renderCartDrawer() {
       <div class="flex justify-between text-slate-600"><span>Delivery</span><span>${deliveryFee === 0 ? 'FREE' : '₹' + deliveryFee}</span></div>
       <div class="flex justify-between font-display font-extrabold text-base text-[#0B4523] pt-1 border-t border-slate-200"><span>Total</span><span>₹${grandTotal}</span></div>
     </div>
-    <button onclick="toggleCartDrawer(false); openCheckoutModal();" class="w-full btn-3d-orange py-3.5 rounded-2xl font-bold text-sm flex items-center justify-center gap-2">
-      <span>Proceed to Checkout &amp; WhatsApp</span>
-      <i data-lucide="arrow-right" class="w-4 h-4"></i>
-    </button>
+    ${subtotal < 100 ? `
+      <button disabled class="w-full py-3.5 rounded-2xl bg-slate-200 text-slate-600 font-display font-bold text-xs sm:text-sm cursor-not-allowed tabular-nums">
+        Minimum Order ₹100 Required (Add ₹${100 - subtotal} more)
+      </button>
+    ` : `
+      <button onclick="toggleCartDrawer(false); openCheckoutModal();" class="w-full btn-3d-orange py-3.5 rounded-2xl font-bold text-sm flex items-center justify-center gap-2">
+        <span>Proceed to Checkout &amp; WhatsApp</span>
+        <i data-lucide="arrow-right" class="w-4 h-4"></i>
+      </button>
+    `}
   `;
   if (window.lucide) lucide.createIcons();
 }

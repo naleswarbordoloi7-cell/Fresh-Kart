@@ -5,6 +5,7 @@ function openProductModal(productId) {
   const cartItem = cart.find(c => c.productId === p.id);
   const qtyInCart = cartItem ? cartItem.qty : 0;
   const availableToOrder = Math.max(0, p.stock - qtyInCart);
+  const isZoneAvailable = checkLocationServiceability(userProfile.location).available;
   document.getElementById('product-modal-body').innerHTML = `
     <div class="relative">
       <button onclick="closeProductModal()" class="absolute top-3 right-3 z-10 w-9 h-9 rounded-full bg-white/90 shadow flex items-center justify-center"><i data-lucide="x" class="w-5 h-5"></i></button>
@@ -22,9 +23,11 @@ function openProductModal(productId) {
       <p class="text-sm text-slate-600">${escapeHTML(p.description)}</p>
       <div class="pt-3 border-t border-slate-100 flex items-center justify-between tabular-nums">
         <span class="font-display font-extrabold text-2xl text-[#0B4523]">₹${finalPrice}</span>
-        ${availableToOrder <= 0
-          ? `<button disabled class="px-6 py-3 rounded-2xl bg-slate-200 text-slate-500 font-display font-bold text-sm cursor-not-allowed">Sold Out</button>`
-          : `<button onclick="addToCart('${p.id}'); closeProductModal();" class="btn-3d-orange px-6 py-3 rounded-2xl font-bold text-sm">Add to Cart</button>`}
+        ${!isZoneAvailable
+          ? `<button disabled class="px-6 py-3 rounded-2xl bg-rose-50 border border-rose-200 text-rose-700 font-display font-bold text-sm cursor-not-allowed">Unavailable</button>`
+          : availableToOrder <= 0
+            ? `<button disabled class="px-6 py-3 rounded-2xl bg-slate-200 text-slate-500 font-display font-bold text-sm cursor-not-allowed">Sold Out</button>`
+            : `<button onclick="addToCart('${p.id}'); closeProductModal();" class="btn-3d-orange px-6 py-3 rounded-2xl font-bold text-sm">Add to Cart</button>`}
       </div>
     </div>
   `;

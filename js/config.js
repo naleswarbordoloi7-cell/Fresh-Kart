@@ -1,6 +1,6 @@
 const BACKEND_CONFIG = {
-  USE_REMOTE_BACKEND: false,
-  API_BASE_URL: 'http://localhost:5000/api'
+  USE_REMOTE_BACKEND: true,
+  API_BASE_URL: '/api'
 };
 
 const COMPANY_INFO = {
@@ -23,6 +23,34 @@ const ADMIN_OWNER_AUTH = {
   allowedEmail: 'freshkartranchi@gmail.com',
   ownerPin: '65908'
 };
+
+const SERVICEABLE_LOCATIONS = [
+  { name: 'Argora', pin: '834001', note: '' },
+  { name: 'Doranda', pin: '834002', note: '' },
+  { name: 'Main Road', pin: '834001', note: '' },
+  { name: 'Harmu', pin: '834002', note: '' },
+  { name: 'Jagannathpur', pin: '834004', note: '' },
+  { name: 'Dhurwa', pin: '834004', note: '' },
+  { name: 'Pundag', pin: '834004', note: '' },
+  { name: 'Birsa Chowk', pin: '834003', note: 'Address confirmation required based on nearby landmark' },
+  { name: 'Lalpur', pin: '834001', note: '' },
+  { name: 'Bariatu', pin: '834009', note: '' },
+  { name: 'Morabadi', pin: '834008', note: '' },
+  { name: 'Kanke Road', pin: '834008', note: '' },
+  { name: 'Ashok Nagar', pin: '834002', note: '' },
+  { name: 'Hinoo', pin: '834002', note: '' }
+];
+
+function checkLocationServiceability(rawInput) {
+  const val = (rawInput || '').trim().toLowerCase();
+  if (!val || val.includes('outside delivery zone')) {
+    return { available: false, matched: null };
+  }
+  const matched = SERVICEABLE_LOCATIONS.find(loc =>
+    val.includes(loc.name.toLowerCase()) || val.includes(loc.pin)
+  );
+  return { available: Boolean(matched), matched: matched || null };
+}
 
 function getProductFallbackSVG(label, bg = '#EAF7ED', fg = '#146B32') {
   const safeLabel = encodeURIComponent(label || 'Fresh');

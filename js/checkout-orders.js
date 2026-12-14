@@ -3,21 +3,64 @@ function openCheckoutModal() {
     showToast('Your cart is empty! Add items first.', 'warn');
     return switchView('shop');
   }
+  const { subtotal } = getCartTotals();
+  if (subtotal < 100) {
+    showToast(`Minimum order for delivery is ₹100. Add ₹${100 - subtotal} more!`, 'warn');
+    return toggleCartDrawer(true);
+  }
   document.getElementById('co-name').value = userProfile.name || '';
   document.getElementById('co-mobile').value = userProfile.mobile || '';
   document.getElementById('co-address').value = userProfile.address || '';
   const coArea = document.getElementById('co-area');
-  if (coArea && userProfile.location) coArea.value = userProfile.location;
+  if (coArea) {
+    coArea.value = (userProfile.location && !userProfile.location.includes('Outside')) ? userProfile.location : '';
+  }
 
   const coDate = document.getElementById('co-date');
   const todayStr = getTodayISTDateString();
   coDate.min = todayStr;
   if (!coDate.value || coDate.value < todayStr) coDate.value = todayStr;
 
+  validateCheckoutDeliveryZone();
   renderCheckoutSlotCards();
   renderCheckoutSummary();
   document.getElementById('checkout-modal').classList.remove('hidden');
   if (window.lucide) lucide.createIcons();
+}
+
+function validateCheckoutDeliveryZone() {
+  const areaVal = document.getElementById('co-area')?.value || '';
+  const statusEl = document.getElementById('co-zone-status');
+  const submitBtn = document.getElementById('co-submit-btn');
+  if (!statusEl || !submitBtn) return true;
+
+  const check = checkLocationServiceability(areaVal);
+  if (!areaVal.trim()) {
+    statusEl.textContent = 'Enter your Ranchi area or PIN code (e.g., Argora - 834001)';
+    statusEl.className = 'text-[11px] font-semibold mt-1 text-slate-500';
+    submitBtn.disabled = false;
+    submitBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+    return false;
+  }
+
+  if (!check.available) {
+    statusEl.textContent = 'Delivery Unavailable at this location / PIN code. We deliver only in listed Ranchi PIN codes.';
+    statusEl.className = 'text-[11px] font-bold mt-1 text-rose-600';
+    submitBtn.disabled = true;
+    submitBtn.classList.add('opacity-50', 'cursor-not-allowed');
+    return false;
+  }
+
+  if (check.matched && check.matched.note) {
+    statusEl.textContent = `✓ Available (${check.matched.name} - ${check.matched.pin}) • ${check.matched.note}`;
+    statusEl.className = 'text-[11px] font-semibold mt-1 text-amber-700';
+  } else {
+    statusEl.textContent = `✓ Delivery Available (${check.matched.name} - ${check.matched.pin})`;
+    statusEl.className = 'text-[11px] font-semibold mt-1 text-[#146B32]';
+  }
+  submitBtn.disabled = false;
+  submitBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+  return true;
 }
 
 function closeCheckoutModal() {
@@ -85,13 +128,19 @@ function renderCheckoutSummary() {
   `;
 }
 
-function submitCheckoutOrder(e) {
+async function submitCheckoutOrder(e) {
   e.preventDefault();
   const name = document.getElementById('co-name').value.trim();
   const mobile = document.getElementById('co-mobile').value.trim();
-  const area = document.getElementById('co-area').value;
+  const area = document.getElementById('co-area').value.trim();
   const address = document.getElementById('co-address').value.trim();
   const deliveryDate = document.getElementById('co-date').value;
+
+  const zoneCheck = checkLocationServiceability(area);
+  if (!zoneCheck.available) {
+    validateCheckoutDeliveryZone();
+    return showToast('Delivery Unavailable for this location / PIN code!', 'warn');
+  }
 
   if (!/^\d{10}$/.test(mobile)) {
     return showToast('Please enter a valid 10-digit mobile number', 'warn');
@@ -115,6 +164,9 @@ function submitCheckoutOrder(e) {
 
   const { subtotal, deliveryFee, grandTotal, detailedItems } = getCartTotals();
   if (detailedItems.length === 0) return;
+  if (subtotal < 100) {
+    return showToast(`Minimum order for delivery is ₹100. Add ₹${100 - subtotal} more!`, 'warn');
+  }
 
   for (const item of detailedItems) {
     const p = products.find(prod => prod.id === item.id);
@@ -123,30 +175,69 @@ function submitCheckoutOrder(e) {
     }
   }
 
-  // Deduct stock
-  detailedItems.forEach(item => {
-    const p = products.find(prod => prod.id === item.id);
-    if (p) p.stock = Math.max(0, p.stock - item.qty);
-  });
-  saveState(STORAGE_KEYS.PRODUCTS, products);
+  const submitBtn = document.getElementById('co-submit-btn');
+  if (submitBtn) submitBtn.disabled = true;
 
-  const orderId = 'FK-' + String(Math.floor(100000 + Math.random() * 900000));
-  const newOrder = {
-    id: orderId,
-    customerName: name,
-    mobile,
-    area,
-    address,
-    deliveryDate,
-    slotKey: slot.key,
-    slotLabel: `${slot.label} (${slot.time})`,
-    items: detailedItems.map(i => ({ id: i.id, name: i.name, unit: i.unit, qty: i.qty, price: i.unitPrice })),
-    subtotal,
-    deliveryFee,
-    grandTotal,
-    status: 'Confirmed',
-    createdAt: new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })
-  };
+  let newOrder = null;
+
+  if (BACKEND_CONFIG.USE_REMOTE_BACKEND) {
+    try {
+      const res = await fetch(`${BACKEND_CONFIG.API_BASE_URL}/orders`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          customerName: name,
+          mobile,
+          area,
+          address,
+          deliveryDate,
+          slotKey: slot.key,
+          items: detailedItems.map(i => ({ id: i.id, qty: i.qty }))
+        })
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        if (submitBtn) submitBtn.disabled = false;
+        return showToast(data.message || 'Order failed. Please try again.', 'warn');
+      }
+      newOrder = data.order;
+      if (Array.isArray(data.products)) {
+        products = data.products;
+        saveState(STORAGE_KEYS.PRODUCTS, products);
+      }
+    } catch (err) {
+      console.warn('Backend unreachable during checkout, falling back to local storage:', err);
+    }
+  }
+
+  if (!newOrder) {
+    // Local fallback when backend is disabled or offline
+    detailedItems.forEach(item => {
+      const p = products.find(prod => prod.id === item.id);
+      if (p) p.stock = Math.max(0, p.stock - item.qty);
+    });
+    saveState(STORAGE_KEYS.PRODUCTS, products);
+
+    const orderId = 'FK-' + String(Math.floor(100000 + Math.random() * 900000));
+    newOrder = {
+      id: orderId,
+      customerName: name,
+      mobile,
+      area,
+      address,
+      deliveryDate,
+      slotKey: slot.key,
+      slotLabel: `${slot.label} (${slot.time})`,
+      items: detailedItems.map(i => ({ id: i.id, name: i.name, unit: i.unit, qty: i.qty, price: i.unitPrice })),
+      subtotal,
+      deliveryFee,
+      grandTotal,
+      status: 'Confirmed',
+      createdAt: new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })
+    };
+  }
+
+  if (submitBtn) submitBtn.disabled = false;
 
   orders.unshift(newOrder);
   saveState(STORAGE_KEYS.ORDERS, orders);
@@ -159,21 +250,21 @@ function submitCheckoutOrder(e) {
 
   closeCheckoutModal();
   refreshAllUI();
-  showToast(`Order ${orderId} confirmed! Opening WhatsApp...`);
+  showToast(`Order ${newOrder.id} confirmed! Opening WhatsApp...`);
 
   // Build structured WhatsApp order message
   const itemLines = newOrder.items.map((it, idx) => `${idx + 1}. ${it.name} (${it.unit}) x ${it.qty} = ₹${it.price * it.qty}`).join('\n');
   const waText =
     `🛒 *NEW FRESH KART ORDER*\n` +
-    `Order ID: *${orderId}*\n` +
+    `Order ID: *${newOrder.id}*\n` +
     `Name: ${name}\n` +
     `Mobile: ${mobile}\n` +
     `Location: ${area}\n` +
     `Address: ${address}\n` +
     `Date & Slot: ${deliveryDate} | ${newOrder.slotLabel}\n\n` +
     `*Items Ordered:*\n${itemLines}\n\n` +
-    `Delivery: ${deliveryFee === 0 ? 'FREE' : '₹' + deliveryFee}\n` +
-    `*Total Payable (COD): ₹${grandTotal}*`;
+    `Delivery: ${newOrder.deliveryFee === 0 ? 'FREE' : '₹' + newOrder.deliveryFee}\n` +
+    `*Total Payable (COD): ₹${newOrder.grandTotal}*`;
 
   const waUrl = `https://wa.me/${COMPANY_INFO.whatsappDigits}?text=${encodeURIComponent(waText)}`;
   window.open(waUrl, '_blank', 'noopener');

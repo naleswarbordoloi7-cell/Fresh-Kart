@@ -18,21 +18,56 @@ function isAdminAuthenticated() {
   }
 }
 
-function handleAdminOwnerLogin(e) {
+function getAdminHeaders() {
+  return {
+    'Content-Type': 'application/json',
+    'x-admin-email': ADMIN_OWNER_AUTH.allowedEmail,
+    'x-admin-pin': ADMIN_OWNER_AUTH.ownerPin
+  };
+}
+
+async function handleAdminOwnerLogin(e) {
   e.preventDefault();
   const emailInput = (document.getElementById('admin-login-email')?.value || '').trim().toLowerCase();
   const passInput = (document.getElementById('admin-login-pass')?.value || '').trim();
   const errBox = document.getElementById('admin-login-error');
 
-  if (emailInput !== ADMIN_OWNER_AUTH.allowedEmail) {
-    errBox.textContent = 'Access Denied: Only Freshkartranchi@gmail.com (Owner Gmail) can access Admin Panel.';
-    errBox.classList.remove('hidden');
-    return;
-  }
-  if (passInput !== ADMIN_OWNER_AUTH.ownerPin) {
-    errBox.textContent = 'Invalid Owner PIN. Please enter the correct Owner PIN.';
-    errBox.classList.remove('hidden');
-    return;
+  if (BACKEND_CONFIG.USE_REMOTE_BACKEND) {
+    try {
+      const res = await fetch(`${BACKEND_CONFIG.API_BASE_URL}/admin/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: emailInput, pin: passInput })
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        errBox.textContent = data.message || 'Owner verification failed.';
+        errBox.classList.remove('hidden');
+        return;
+      }
+    } catch (err) {
+      if (emailInput !== ADMIN_OWNER_AUTH.allowedEmail) {
+        errBox.textContent = 'Access Denied: Only Freshkartranchi@gmail.com (Owner Gmail) can access Admin Panel.';
+        errBox.classList.remove('hidden');
+        return;
+      }
+      if (passInput !== ADMIN_OWNER_AUTH.ownerPin) {
+        errBox.textContent = 'Invalid Owner PIN. Please enter the correct Owner PIN.';
+        errBox.classList.remove('hidden');
+        return;
+      }
+    }
+  } else {
+    if (emailInput !== ADMIN_OWNER_AUTH.allowedEmail) {
+      errBox.textContent = 'Access Denied: Only Freshkartranchi@gmail.com (Owner Gmail) can access Admin Panel.';
+      errBox.classList.remove('hidden');
+      return;
+    }
+    if (passInput !== ADMIN_OWNER_AUTH.ownerPin) {
+      errBox.textContent = 'Invalid Owner PIN. Please enter the correct Owner PIN.';
+      errBox.classList.remove('hidden');
+      return;
+    }
   }
 
   errBox.classList.add('hidden');
@@ -151,10 +186,27 @@ function renderAdminView() {
   if (window.lucide) lucide.createIcons();
 }
 
-function adminUpdateOrderStatus(orderId, nextStatus) {
+async function adminUpdateOrderStatus(orderId, nextStatus) {
   if (!isAdminAuthenticated()) return showToast('Owner Gmail login required!', 'warn');
   const order = orders.find(o => o.id === orderId);
   if (!order) return;
+
+  if (BACKEND_CONFIG.USE_REMOTE_BACKEND) {
+    try {
+      const res = await fetch(`${BACKEND_CONFIG.API_BASE_URL}/admin/orders/${encodeURIComponent(orderId)}/status`, {
+        method: 'PATCH',
+        headers: getAdminHeaders(),
+        body: JSON.stringify({ status: nextStatus })
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        return showToast(data.message || 'Failed to update order status', 'warn');
+      }
+    } catch (err) {
+      console.warn('Backend offline, updating order status locally:', err);
+    }
+  }
+
   if (nextStatus === 'Cancelled' && order.status !== 'Cancelled') {
     order.items.forEach(it => {
       const p = products.find(prod => prod.id === it.id);
@@ -168,20 +220,39 @@ function adminUpdateOrderStatus(orderId, nextStatus) {
   refreshAllUI();
 }
 
-function updateProductField(productId, field, value) {
+async function updateProductField(productId, field, value) {
   if (!isAdminAuthenticated()) return showToast('Owner Gmail login required!', 'warn');
   const p = products.find(prod => prod.id === productId);
   if (!p || !Number.isFinite(value)) return showToast('Please enter a valid number', 'warn');
-  if (field === 'originalPrice') p[field] = Math.max(1, Math.round(value));
-  else if (field === 'discount') p[field] = Math.min(95, Math.max(0, Math.round(value)));
-  else if (field === 'stock') p[field] = Math.max(0, Math.round(value));
-  else p[field] = value;
+
+  let sanitized = value;
+  if (field === 'originalPrice') sanitized = Math.max(1, Math.round(value));
+  else if (field === 'discount') sanitized = Math.min(95, Math.max(0, Math.round(value)));
+  else if (field === 'stock') sanitized = Math.max(0, Math.round(value));
+
+  if (BACKEND_CONFIG.USE_REMOTE_BACKEND) {
+    try {
+      const res = await fetch(`${BACKEND_CONFIG.API_BASE_URL}/admin/products/${encodeURIComponent(productId)}`, {
+        method: 'PATCH',
+        headers: getAdminHeaders(),
+        body: JSON.stringify({ [field]: sanitized })
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        return showToast(data.message || 'Failed to update product', 'warn');
+      }
+    } catch (err) {
+      console.warn('Backend offline, updating product locally:', err);
+    }
+  }
+
+  p[field] = sanitized;
   saveState(STORAGE_KEYS.PRODUCTS, products);
   showToast(`Updated ${p.name}`);
   refreshAllUI();
 }
 
-function adminAddProduct(e) {
+async function adminAddProduct(e) {
   e.preventDefault();
   if (!isAdminAuthenticated()) return showToast('Owner Gmail login required!', 'warn');
   const name = document.getElementById('adm-new-name').value.trim();
@@ -192,22 +263,79 @@ function adminAddProduct(e) {
   if (!name || !unit || !Number.isFinite(originalPrice) || originalPrice < 1 || !Number.isFinite(stock) || stock < 0) {
     return showToast('Enter valid product price and stock', 'warn');
   }
-  products.unshift({
-    id: 'p-' + Date.now(), name, category, unit, originalPrice: Math.round(originalPrice), discount: 15, rating: 4.8, reviews: 10, stock: Math.round(stock), active: true, bestSeller: true, todayOffer: true,
-    description: `Fresh ${name} for Ranchi delivery.`,
-    image: 'https://images.unsplash.com/photo-1610832958506-aa56368176cf?auto=format&fit=crop&w=1000&q=92'
-  });
+
+  let newProd = null;
+  if (BACKEND_CONFIG.USE_REMOTE_BACKEND) {
+    try {
+      const res = await fetch(`${BACKEND_CONFIG.API_BASE_URL}/admin/products`, {
+        method: 'POST',
+        headers: getAdminHeaders(),
+        body: JSON.stringify({
+          name,
+          category,
+          unit,
+          originalPrice: Math.round(originalPrice),
+          discount: 15,
+          stock: Math.round(stock)
+        })
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        return showToast(data.message || 'Failed to add product', 'warn');
+      }
+      newProd = data.product;
+    } catch (err) {
+      console.warn('Backend offline, adding product locally:', err);
+    }
+  }
+
+  if (!newProd) {
+    newProd = {
+      id: 'p-' + Date.now(),
+      name,
+      category,
+      unit,
+      originalPrice: Math.round(originalPrice),
+      discount: 15,
+      rating: 4.8,
+      reviews: 10,
+      stock: Math.round(stock),
+      active: true,
+      bestSeller: true,
+      todayOffer: true,
+      description: `Fresh ${name} for Ranchi delivery.`,
+      image: 'https://images.unsplash.com/photo-1610832958506-aa56368176cf?auto=format&fit=crop&w=1000&q=92'
+    };
+  }
+
+  products.unshift(newProd);
   saveState(STORAGE_KEYS.PRODUCTS, products);
   showToast(`${name} added!`);
   refreshAllUI();
 }
 
-function deleteAdminProduct(productId) {
+async function deleteAdminProduct(productId) {
   if (!isAdminAuthenticated()) return showToast('Owner Gmail login required!', 'warn');
   if (pendingDeleteProductId !== productId) {
     pendingDeleteProductId = productId;
     return renderAdminView();
   }
+
+  if (BACKEND_CONFIG.USE_REMOTE_BACKEND) {
+    try {
+      const res = await fetch(`${BACKEND_CONFIG.API_BASE_URL}/admin/products/${encodeURIComponent(productId)}`, {
+        method: 'DELETE',
+        headers: getAdminHeaders()
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        return showToast(data.message || 'Failed to delete product', 'warn');
+      }
+    } catch (err) {
+      console.warn('Backend offline, deleting product locally:', err);
+    }
+  }
+
   products = products.filter(p => p.id !== productId);
   cart = cart.filter(c => c.productId !== productId);
   wishlist = wishlist.filter(id => id !== productId);
@@ -219,15 +347,33 @@ function deleteAdminProduct(productId) {
   refreshAllUI();
 }
 
-function updateSlotConfig(slotKey, field, val) {
+async function updateSlotConfig(slotKey, field, val) {
   if (!isAdminAuthenticated()) return showToast('Owner Gmail login required!', 'warn');
   if (!slotsConfig[slotKey]) slotsConfig[slotKey] = { ...DEFAULT_SLOTS[slotKey] };
+
+  let sanitized = val;
   if (field === 'capacity') {
     if (!Number.isFinite(val) || val < 1) return showToast('Capacity must be at least 1', 'warn');
-    slotsConfig[slotKey][field] = Math.round(val);
-  } else {
-    slotsConfig[slotKey][field] = val;
+    sanitized = Math.round(val);
   }
+
+  if (BACKEND_CONFIG.USE_REMOTE_BACKEND) {
+    try {
+      const res = await fetch(`${BACKEND_CONFIG.API_BASE_URL}/admin/slots/${encodeURIComponent(slotKey)}`, {
+        method: 'PATCH',
+        headers: getAdminHeaders(),
+        body: JSON.stringify({ [field]: sanitized })
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        return showToast(data.message || 'Failed to update slot', 'warn');
+      }
+    } catch (err) {
+      console.warn('Backend offline, updating slot locally:', err);
+    }
+  }
+
+  slotsConfig[slotKey][field] = sanitized;
   saveState(STORAGE_KEYS.SLOTS, slotsConfig);
   showToast('Slot updated');
 }
