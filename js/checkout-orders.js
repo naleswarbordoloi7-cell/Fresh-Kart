@@ -1,4 +1,7 @@
-function openCheckoutModal() {
+async function openCheckoutModal() {
+  if (BACKEND_CONFIG.USE_REMOTE_BACKEND) {
+    await syncWithBackend(true);
+  }
   if (cart.length === 0) {
     showToast('Your cart is empty! Add items first.', 'warn');
     return switchView('shop');
@@ -75,7 +78,10 @@ function renderCheckoutSlotCards() {
 
   const slotStates = ['morning', 'evening'].map(key => {
     const s = slotsConfig[key] || DEFAULT_SLOTS[key];
-    const bookedCount = orders.filter(o => o.deliveryDate === dateVal && o.slotKey === key && o.status !== 'Cancelled').length;
+    const bookingKey = `${dateVal}|${key}`;
+    const bookedCount = BACKEND_CONFIG.USE_REMOTE_BACKEND
+      ? Number(slotBookings[bookingKey] || 0)
+      : orders.filter(o => o.deliveryDate === dateVal && o.slotKey === key && o.status !== 'Cancelled').length;
     const remainingCap = Math.max(0, s.capacity - bookedCount);
     const passedToday = isToday && istHour >= s.cutoffHour;
     const disabled = !s.enabled || remainingCap === 0 || passedToday;
@@ -157,7 +163,10 @@ async function submitCheckoutOrder(e) {
 
   const slot = slotsConfig[selectedSlotKey] || DEFAULT_SLOTS[selectedSlotKey];
   const isToday = deliveryDate === todayStr;
-  const bookedCount = orders.filter(o => o.deliveryDate === deliveryDate && o.slotKey === selectedSlotKey && o.status !== 'Cancelled').length;
+  const bookingKey = `${deliveryDate}|${selectedSlotKey}`;
+  const bookedCount = BACKEND_CONFIG.USE_REMOTE_BACKEND
+    ? Number(slotBookings[bookingKey] || 0)
+    : orders.filter(o => o.deliveryDate === deliveryDate && o.slotKey === selectedSlotKey && o.status !== 'Cancelled').length;
   if (!slot.enabled || bookedCount >= slot.capacity || (isToday && getCurrentISTHour() >= slot.cutoffHour)) {
     return showToast('Selected delivery slot is closed or full. Please pick another slot or date.', 'warn');
   }
@@ -205,8 +214,10 @@ async function submitCheckoutOrder(e) {
         products = data.products;
         saveState(STORAGE_KEYS.PRODUCTS, products);
       }
+      slotBookings[bookingKey] = bookedCount + 1;
     } catch (err) {
-      console.warn('Backend unreachable during checkout, falling back to local storage:', err);
+      if (submitBtn) submitBtn.disabled = false;
+      return showToast('Server se connect nahi ho paya. Please dubara try karein.', 'warn');
     }
   }
 
@@ -274,7 +285,7 @@ async function submitCheckoutOrder(e) {
   switchView('orders');
 }
 
-function renderOrdersView() {
+async function renderOrdersView() {
   const container = document.getElementById('orders-list-container');
   const inputEl = document.getElementById('orders-mobile-input');
   if (!container) return;
@@ -282,12 +293,32 @@ function renderOrdersView() {
   const mobileQuery = (inputEl?.value || userProfile.mobile || '').trim();
   if (inputEl && !inputEl.value && userProfile.mobile) inputEl.value = userProfile.mobile;
 
-  const filtered = mobileQuery
-    ? orders.filter(o => o.mobile === mobileQuery)
-    : orders;
+  if (!/^\d{10}$/.test(mobileQuery)) {
+    container.innerHTML = `<div class="glass-panel rounded-3xl p-8 text-center text-slate-500 text-sm">Apne orders dekhne ke liye upar apna 10-digit mobile number daalein.</div>`;
+    return;
+  }
+
+  let filtered = [];
+  if (BACKEND_CONFIG.USE_REMOTE_BACKEND) {
+    try {
+      const res = await fetch(`${BACKEND_CONFIG.API_BASE_URL}/orders?mobile=${encodeURIComponent(mobileQuery)}&_t=${Date.now()}`, {
+        cache: 'no-store'
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        filtered = Array.isArray(data.orders) ? data.orders : [];
+      } else {
+        filtered = orders.filter(o => o.mobile === mobileQuery);
+      }
+    } catch (err) {
+      filtered = orders.filter(o => o.mobile === mobileQuery);
+    }
+  } else {
+    filtered = orders.filter(o => o.mobile === mobileQuery);
+  }
 
   if (filtered.length === 0) {
-    container.innerHTML = `<div class="glass-panel rounded-3xl p-8 text-center text-slate-500 text-sm">No orders found${mobileQuery ? ` for ${mobileQuery}` : ''}. Place an order to track it here!</div>`;
+    container.innerHTML = `<div class="glass-panel rounded-3xl p-8 text-center text-slate-500 text-sm">No orders found for ${escapeHTML(mobileQuery)}. Place an order to track it here!</div>`;
     return;
   }
 

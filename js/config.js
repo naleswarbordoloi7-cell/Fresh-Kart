@@ -20,8 +20,7 @@ const STORAGE_KEYS = {
 };
 
 const ADMIN_OWNER_AUTH = {
-  allowedEmail: 'freshkartranchi@gmail.com',
-  ownerPin: '65908'
+  allowedEmail: 'freshkartranchi@gmail.com'
 };
 
 const SERVICEABLE_LOCATIONS = [

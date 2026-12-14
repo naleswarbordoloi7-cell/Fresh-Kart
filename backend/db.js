@@ -1,14 +1,20 @@
 const path = require('path');
 const { DEFAULT_PRODUCTS, DEFAULT_SLOTS } = require('./config');
 
-const USE_POSTGRES = Boolean(process.env.DATABASE_URL);
+const rawDbUrl = (process.env.DATABASE_URL || '').trim();
+const USE_POSTGRES = Boolean(
+  rawDbUrl &&
+  !rawDbUrl.includes('[YOUR-') &&
+  !rawDbUrl.includes('[PASSWORD]') &&
+  !rawDbUrl.includes('[PROJECT-REF]')
+);
 let pool = null;
 let sqliteDb = null;
 
 if (USE_POSTGRES) {
   const { Pool } = require('pg');
   pool = new Pool({
-    connectionString: process.env.DATABASE_URL,
+    connectionString: rawDbUrl,
     ssl: { rejectUnauthorized: false }
   });
 } else {
@@ -120,6 +126,8 @@ async function initDatabase() {
         status TEXT DEFAULT 'Confirmed',
         created_at TEXT NOT NULL
       );
+
+      ALTER TABLE orders ADD COLUMN IF NOT EXISTS seq BIGSERIAL;
     `);
 
     const { rows: prodCount } = await pool.query('SELECT COUNT(*)::int AS count FROM products');
@@ -217,9 +225,17 @@ async function initDatabase() {
 
 async function getBootstrapData() {
   if (USE_POSTGRES) {
-    const prodRes = await pool.query('SELECT * FROM products ORDER BY id');
+    const prodRes = await pool.query(`
+      SELECT * FROM products
+      ORDER BY CASE WHEN id ~ '^p-[0-9]+$' THEN substring(id from 3)::bigint ELSE 9999999999999 END ASC, id ASC
+    `);
     const slotRes = await pool.query('SELECT * FROM slots');
-    const orderRes = await pool.query('SELECT * FROM orders ORDER BY created_at DESC');
+    const bookingRes = await pool.query(`
+      SELECT delivery_date, slot_key, COUNT(*)::int AS cnt
+      FROM orders
+      WHERE status != 'Cancelled'
+      GROUP BY delivery_date, slot_key
+    `);
     const slots = {};
     slotRes.rows.forEach(s => {
       slots[s.key] = {
@@ -231,10 +247,14 @@ async function getBootstrapData() {
         enabled: Boolean(s.enabled)
       };
     });
+    const slotBookings = {};
+    bookingRes.rows.forEach(b => {
+      slotBookings[`${b.delivery_date}|${b.slot_key}`] = b.cnt;
+    });
     return {
       products: prodRes.rows.map(mapPgProduct),
       slots,
-      orders: orderRes.rows.map(mapPgOrder)
+      slotBookings
     };
   }
 
@@ -244,8 +264,17 @@ async function getBootstrapData() {
   slotRows.forEach(s => {
     slots[s.key] = { ...s, enabled: Boolean(s.enabled) };
   });
-  const orders = sqliteDb.prepare('SELECT * FROM orders ORDER BY rowid DESC').all().map(mapSqliteOrder);
-  return { products, slots, orders };
+  const bookingRows = sqliteDb.prepare(`
+    SELECT deliveryDate, slotKey, COUNT(*) AS cnt
+    FROM orders
+    WHERE status != 'Cancelled'
+    GROUP BY deliveryDate, slotKey
+  `).all();
+  const slotBookings = {};
+  bookingRows.forEach(b => {
+    slotBookings[`${b.deliveryDate}|${b.slotKey}`] = b.cnt;
+  });
+  return { products, slots, slotBookings };
 }
 
 async function placeOrder({ customerName, mobile, area, address, deliveryDate, slotKey, items }) {
@@ -388,16 +417,25 @@ async function placeOrder({ customerName, mobile, area, address, deliveryDate, s
 }
 
 async function getOrdersByMobile(mobile) {
+  const cleanMobile = String(mobile || '').trim();
+  if (!/^\d{10}$/.test(cleanMobile)) return [];
+
   if (USE_POSTGRES) {
-    const result = mobile
-      ? await pool.query('SELECT * FROM orders WHERE mobile = $1 ORDER BY created_at DESC', [mobile])
-      : await pool.query('SELECT * FROM orders ORDER BY created_at DESC');
+    const result = await pool.query('SELECT * FROM orders WHERE mobile = $1 ORDER BY seq DESC', [cleanMobile]);
     return result.rows.map(mapPgOrder);
   }
 
-  const rows = mobile
-    ? sqliteDb.prepare('SELECT * FROM orders WHERE mobile = ? ORDER BY rowid DESC').all(mobile)
-    : sqliteDb.prepare('SELECT * FROM orders ORDER BY rowid DESC').all();
+  const rows = sqliteDb.prepare('SELECT * FROM orders WHERE mobile = ? ORDER BY rowid DESC').all(cleanMobile);
+  return rows.map(mapSqliteOrder);
+}
+
+async function getAllOrders() {
+  if (USE_POSTGRES) {
+    const result = await pool.query('SELECT * FROM orders ORDER BY seq DESC');
+    return result.rows.map(mapPgOrder);
+  }
+
+  const rows = sqliteDb.prepare('SELECT * FROM orders ORDER BY rowid DESC').all();
   return rows.map(mapSqliteOrder);
 }
 
@@ -538,6 +576,7 @@ module.exports = {
   getBootstrapData,
   placeOrder,
   getOrdersByMobile,
+  getAllOrders,
   updateOrderStatus,
   createProduct,
   updateProduct,

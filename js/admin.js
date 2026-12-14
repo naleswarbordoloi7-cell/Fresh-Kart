@@ -9,81 +9,204 @@ function switchAdminTab(tabName) {
   renderAdminView();
 }
 
+let adminOtpCooldownTimer = null;
+let adminOrdersLoaded = false;
+
+async function loadAdminOrders(silent = false) {
+  if (!BACKEND_CONFIG.USE_REMOTE_BACKEND || !isAdminAuthenticated()) return;
+  const apiRes = await adminApiRequest('/admin/orders', 'GET');
+  if (apiRes.ok && apiRes.data && Array.isArray(apiRes.data.orders)) {
+    orders = apiRes.data.orders;
+    adminOrdersLoaded = true;
+    if (!silent && currentView === 'admin') renderAdminView();
+  }
+}
+
 function isAdminAuthenticated() {
   try {
     const session = JSON.parse(sessionStorage.getItem(STORAGE_KEYS.ADMIN_AUTH) || 'null');
-    return Boolean(session && session.email && session.email.toLowerCase() === ADMIN_OWNER_AUTH.allowedEmail);
+    return Boolean(
+      session &&
+      session.email &&
+      session.email.toLowerCase() === ADMIN_OWNER_AUTH.allowedEmail &&
+      session.accessToken
+    );
   } catch (e) {
     return false;
   }
 }
 
 function getAdminHeaders() {
-  let pin = ADMIN_OWNER_AUTH.ownerPin;
+  let token = '';
   try {
     const session = JSON.parse(sessionStorage.getItem(STORAGE_KEYS.ADMIN_AUTH) || 'null');
-    if (session && session.pin) pin = session.pin;
+    if (session && session.accessToken) token = session.accessToken;
   } catch (e) {}
   return {
     'Content-Type': 'application/json',
-    'x-admin-email': ADMIN_OWNER_AUTH.allowedEmail,
-    'x-admin-pin': pin
+    'Authorization': `Bearer ${token}`
   };
+}
+
+async function adminApiRequest(endpoint, method, body = null) {
+  if (!BACKEND_CONFIG.USE_REMOTE_BACKEND) return { ok: true, offline: true, data: null };
+  try {
+    const options = { method, headers: getAdminHeaders() };
+    if (body !== null) options.body = JSON.stringify(body);
+    const res = await fetch(`${BACKEND_CONFIG.API_BASE_URL}${endpoint}`, options);
+    const data = await res.json();
+    if (res.status === 401) {
+      logoutAdminOwner('Session expired. Please login with a new Gmail OTP.');
+      return { ok: false, expired: true, data };
+    }
+    if (!res.ok || !data.success) {
+      showToast(data.message || 'Admin request failed', 'warn');
+      return { ok: false, data };
+    }
+    return { ok: true, data };
+  } catch (err) {
+    showToast('Database server se connect nahi ho paya! Change save nahi hua.', 'warn');
+    return { ok: false, offline: true, data: null };
+  }
+}
+
+function startOtpCooldown(seconds = 60) {
+  const resendBtn = document.getElementById('admin-resend-otp-btn');
+  if (!resendBtn) return;
+  if (adminOtpCooldownTimer) clearInterval(adminOtpCooldownTimer);
+  let remaining = seconds;
+  resendBtn.disabled = true;
+  resendBtn.classList.add('opacity-50', 'cursor-not-allowed');
+  resendBtn.textContent = `Resend in ${remaining}s`;
+  adminOtpCooldownTimer = setInterval(() => {
+    remaining -= 1;
+    if (remaining <= 0) {
+      clearInterval(adminOtpCooldownTimer);
+      adminOtpCooldownTimer = null;
+      resendBtn.disabled = false;
+      resendBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+      resendBtn.textContent = 'Resend New OTP';
+    } else {
+      resendBtn.textContent = `Resend in ${remaining}s`;
+    }
+  }, 1000);
+}
+
+async function sendAdminOtp() {
+  const emailInput = (document.getElementById('admin-login-email')?.value || '').trim().toLowerCase();
+  const errBox = document.getElementById('admin-login-error');
+  const statusBox = document.getElementById('admin-login-status');
+  const otpSection = document.getElementById('admin-otp-section');
+  const otpInput = document.getElementById('admin-login-otp');
+  const sendBtn = document.getElementById('admin-send-otp-btn');
+
+  errBox.classList.add('hidden');
+  statusBox.classList.add('hidden');
+
+  if (emailInput !== ADMIN_OWNER_AUTH.allowedEmail) {
+    errBox.textContent = 'Access Denied: Only Freshkartranchi@gmail.com (Owner Gmail) can receive Admin OTP.';
+    errBox.classList.remove('hidden');
+    return;
+  }
+
+  if (sendBtn) sendBtn.disabled = true;
+  try {
+    const res = await fetch(`${BACKEND_CONFIG.API_BASE_URL}/admin/send-otp`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: emailInput })
+    });
+    const data = await res.json();
+    if (!res.ok || !data.success) {
+      errBox.textContent = data.message || 'Could not send OTP. Please try again.';
+      errBox.classList.remove('hidden');
+      return;
+    }
+
+    if (otpInput) otpInput.value = '';
+    if (otpSection) otpSection.classList.remove('hidden');
+    statusBox.textContent = data.message || 'New OTP sent to Freshkartranchi@gmail.com!';
+    statusBox.classList.remove('hidden');
+    startOtpCooldown(60);
+    if (otpInput) otpInput.focus();
+  } catch (err) {
+    errBox.textContent = 'Server unreachable. Please make sure node server.js is running.';
+    errBox.classList.remove('hidden');
+  } finally {
+    if (sendBtn) sendBtn.disabled = false;
+  }
 }
 
 async function handleAdminOwnerLogin(e) {
   e.preventDefault();
   const emailInput = (document.getElementById('admin-login-email')?.value || '').trim().toLowerCase();
-  const passInput = (document.getElementById('admin-login-pass')?.value || '').trim();
+  const otpInput = (document.getElementById('admin-login-otp')?.value || '').trim();
   const errBox = document.getElementById('admin-login-error');
-
-  if (BACKEND_CONFIG.USE_REMOTE_BACKEND) {
-    try {
-      const res = await fetch(`${BACKEND_CONFIG.API_BASE_URL}/admin/login`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: emailInput, pin: passInput })
-      });
-      const data = await res.json();
-      if (!res.ok || !data.success) {
-        errBox.textContent = data.message || 'Owner verification failed.';
-        errBox.classList.remove('hidden');
-        return;
-      }
-    } catch (err) {
-      if (emailInput !== ADMIN_OWNER_AUTH.allowedEmail) {
-        errBox.textContent = 'Access Denied: Only Freshkartranchi@gmail.com (Owner Gmail) can access Admin Panel.';
-        errBox.classList.remove('hidden');
-        return;
-      }
-      if (passInput !== ADMIN_OWNER_AUTH.ownerPin) {
-        errBox.textContent = 'Invalid Owner PIN. Please enter the correct Owner PIN.';
-        errBox.classList.remove('hidden');
-        return;
-      }
-    }
-  } else {
-    if (emailInput !== ADMIN_OWNER_AUTH.allowedEmail) {
-      errBox.textContent = 'Access Denied: Only Freshkartranchi@gmail.com (Owner Gmail) can access Admin Panel.';
-      errBox.classList.remove('hidden');
-      return;
-    }
-    if (passInput !== ADMIN_OWNER_AUTH.ownerPin) {
-      errBox.textContent = 'Invalid Owner PIN. Please enter the correct Owner PIN.';
-      errBox.classList.remove('hidden');
-      return;
-    }
-  }
+  const statusBox = document.getElementById('admin-login-status');
+  const verifyBtn = document.getElementById('admin-verify-otp-btn');
 
   errBox.classList.add('hidden');
-  sessionStorage.setItem(STORAGE_KEYS.ADMIN_AUTH, JSON.stringify({ email: emailInput, pin: passInput, loggedInAt: Date.now() }));
-  showToast('Welcome Owner! Admin Panel unlocked.');
-  renderAdminView();
+
+  if (emailInput !== ADMIN_OWNER_AUTH.allowedEmail) {
+    errBox.textContent = 'Access Denied: Only Freshkartranchi@gmail.com (Owner Gmail) can access Admin Panel.';
+    errBox.classList.remove('hidden');
+    return;
+  }
+  if (!otpInput || otpInput.length < 6) {
+    errBox.textContent = 'Please click "Send New OTP to Gmail" and enter the OTP from your inbox.';
+    errBox.classList.remove('hidden');
+    return;
+  }
+
+  if (verifyBtn) verifyBtn.disabled = true;
+  try {
+    const res = await fetch(`${BACKEND_CONFIG.API_BASE_URL}/admin/verify-otp`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: emailInput, otp: otpInput })
+    });
+    const data = await res.json();
+    if (!res.ok || !data.success || !data.accessToken) {
+      errBox.textContent = data.message || 'Invalid or expired OTP. Request a new OTP.';
+      errBox.classList.remove('hidden');
+      return;
+    }
+
+    sessionStorage.setItem(
+      STORAGE_KEYS.ADMIN_AUTH,
+      JSON.stringify({ email: data.email || emailInput, accessToken: data.accessToken, loggedInAt: Date.now() })
+    );
+    if (statusBox) statusBox.classList.add('hidden');
+    const otpEl = document.getElementById('admin-login-otp');
+    if (otpEl) otpEl.value = '';
+    showToast('Verified via Supabase OTP! Admin Panel unlocked.');
+    await loadAdminOrders(true);
+    renderAdminView();
+  } catch (err) {
+    errBox.textContent = 'Server unreachable. Unable to verify OTP.';
+    errBox.classList.remove('hidden');
+  } finally {
+    if (verifyBtn) verifyBtn.disabled = false;
+  }
 }
 
-function logoutAdminOwner() {
+function logoutAdminOwner(customMessage = 'Admin logged out') {
   sessionStorage.removeItem(STORAGE_KEYS.ADMIN_AUTH);
-  showToast('Admin logged out');
+  adminOrdersLoaded = false;
+  if (!BACKEND_CONFIG.USE_REMOTE_BACKEND) {
+    orders = loadJSON(STORAGE_KEYS.ORDERS, []);
+  } else {
+    orders = [];
+  }
+  const otpSection = document.getElementById('admin-otp-section');
+  const otpInput = document.getElementById('admin-login-otp');
+  const statusBox = document.getElementById('admin-login-status');
+  const errBox = document.getElementById('admin-login-error');
+  if (otpSection) otpSection.classList.add('hidden');
+  if (otpInput) otpInput.value = '';
+  if (statusBox) statusBox.classList.add('hidden');
+  if (errBox) errBox.classList.add('hidden');
+  showToast(customMessage, customMessage.includes('expired') ? 'warn' : 'success');
   renderAdminView();
 }
 
@@ -102,6 +225,10 @@ function renderAdminView() {
 
   gate.classList.add('hidden');
   authPanel.classList.remove('hidden');
+
+  if (BACKEND_CONFIG.USE_REMOTE_BACKEND && !adminOrdersLoaded) {
+    loadAdminOrders(false);
+  }
 
   if (currentAdminTab === 'dashboard') {
     const valid = orders.filter(o => o.status !== 'Cancelled');
@@ -154,17 +281,45 @@ function renderAdminView() {
         </form>
         <div class="glass-panel rounded-3xl p-5 overflow-x-auto">
           <table class="w-full text-left text-xs sm:text-sm tabular-nums">
-            <thead><tr class="border-b border-slate-200 text-slate-500 font-display uppercase text-xs"><th class="py-2 pr-3">Name</th><th class="py-2 pr-3">Price</th><th class="py-2 pr-3">Discount %</th><th class="py-2 pr-3">Stock</th><th class="py-2">Action</th></tr></thead>
+            <thead>
+              <tr class="border-b border-slate-200 text-slate-500 font-display uppercase text-xs">
+                <th class="py-2 pr-3">Name</th>
+                <th class="py-2 pr-3">Available</th>
+                <th class="py-2 pr-3">Price</th>
+                <th class="py-2 pr-3">Discount %</th>
+                <th class="py-2 pr-3">Stock</th>
+                <th class="py-2">Action</th>
+              </tr>
+            </thead>
             <tbody class="divide-y divide-slate-100">
-              ${products.map(p => `
-                <tr>
-                  <td class="py-2.5 pr-3 font-bold">${escapeHTML(p.name)}</td>
-                  <td class="py-2.5 pr-3"><input type="number" min="1" value="${p.originalPrice}" onchange="updateProductField('${p.id}', 'originalPrice', Number(this.value))" class="w-20 px-2 py-1 rounded-lg border border-slate-200" /></td>
-                  <td class="py-2.5 pr-3"><input type="number" min="0" max="95" value="${p.discount}" onchange="updateProductField('${p.id}', 'discount', Number(this.value))" class="w-16 px-2 py-1 rounded-lg border border-slate-200" /></td>
-                  <td class="py-2.5 pr-3"><input type="number" min="0" value="${p.stock}" onchange="updateProductField('${p.id}', 'stock', Number(this.value))" class="w-16 px-2 py-1 rounded-lg border border-slate-200" /></td>
-                  <td class="py-2.5"><button onclick="deleteAdminProduct('${p.id}')" class="px-2.5 py-1 rounded-lg bg-rose-50 text-rose-700 text-xs font-semibold">${pendingDeleteProductId === p.id ? 'Confirm?' : 'Delete'}</button></td>
-                </tr>
-              `).join('')}
+              ${products.map(p => {
+                const isActive = p.active !== false;
+                const stockLabel = !isActive
+                  ? '<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-200 text-slate-700">Hidden</span>'
+                  : p.stock <= 0
+                    ? '<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-100 text-rose-700">Out of Stock</span>'
+                    : p.stock < 15
+                      ? '<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">Low</span>'
+                      : '<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">In Stock</span>';
+                return `
+                  <tr class="${isActive ? '' : 'opacity-65 bg-slate-50/70'}">
+                    <td class="py-2.5 pr-3">
+                      <div class="font-bold">${escapeHTML(p.name)}</div>
+                      <div class="mt-0.5">${stockLabel}</div>
+                    </td>
+                    <td class="py-2.5 pr-3">
+                      <label class="inline-flex items-center gap-1.5 cursor-pointer text-xs font-semibold">
+                        <input type="checkbox" ${isActive ? 'checked' : ''} onchange="updateProductField('${p.id}', 'active', this.checked)" class="w-4 h-4 accent-[#146B32]" />
+                        <span>${isActive ? 'Yes' : 'No'}</span>
+                      </label>
+                    </td>
+                    <td class="py-2.5 pr-3"><input type="number" min="1" value="${p.originalPrice}" onchange="updateProductField('${p.id}', 'originalPrice', Number(this.value))" class="w-20 px-2 py-1 rounded-lg border border-slate-200" /></td>
+                    <td class="py-2.5 pr-3"><input type="number" min="0" max="95" value="${p.discount}" onchange="updateProductField('${p.id}', 'discount', Number(this.value))" class="w-16 px-2 py-1 rounded-lg border border-slate-200" /></td>
+                    <td class="py-2.5 pr-3"><input type="number" min="0" value="${p.stock}" onchange="updateProductField('${p.id}', 'stock', Number(this.value))" class="w-16 px-2 py-1 rounded-lg border border-slate-200" /></td>
+                    <td class="py-2.5"><button onclick="deleteAdminProduct('${p.id}')" class="px-2.5 py-1 rounded-lg bg-rose-50 text-rose-700 text-xs font-semibold">${pendingDeleteProductId === p.id ? 'Confirm?' : 'Delete'}</button></td>
+                  </tr>
+                `;
+              }).join('')}
             </tbody>
           </table>
         </div>
@@ -192,25 +347,12 @@ function renderAdminView() {
 }
 
 async function adminUpdateOrderStatus(orderId, nextStatus) {
-  if (!isAdminAuthenticated()) return showToast('Owner Gmail login required!', 'warn');
+  if (!isAdminAuthenticated()) return showToast('Owner Gmail OTP login required!', 'warn');
   const order = orders.find(o => o.id === orderId);
   if (!order) return;
 
-  if (BACKEND_CONFIG.USE_REMOTE_BACKEND) {
-    try {
-      const res = await fetch(`${BACKEND_CONFIG.API_BASE_URL}/admin/orders/${encodeURIComponent(orderId)}/status`, {
-        method: 'PATCH',
-        headers: getAdminHeaders(),
-        body: JSON.stringify({ status: nextStatus })
-      });
-      const data = await res.json();
-      if (!res.ok || !data.success) {
-        return showToast(data.message || 'Failed to update order status', 'warn');
-      }
-    } catch (err) {
-      console.warn('Backend offline, updating order status locally:', err);
-    }
-  }
+  const apiRes = await adminApiRequest(`/admin/orders/${encodeURIComponent(orderId)}/status`, 'PATCH', { status: nextStatus });
+  if (!apiRes.ok) return;
 
   if (nextStatus === 'Cancelled' && order.status !== 'Cancelled') {
     order.items.forEach(it => {
@@ -221,45 +363,41 @@ async function adminUpdateOrderStatus(orderId, nextStatus) {
   }
   order.status = nextStatus;
   saveState(STORAGE_KEYS.ORDERS, orders);
+  if (BACKEND_CONFIG.USE_REMOTE_BACKEND) await syncWithBackend(true);
+  else refreshAllUI();
   showToast(`Order ${orderId} updated`);
-  refreshAllUI();
 }
 
 async function updateProductField(productId, field, value) {
-  if (!isAdminAuthenticated()) return showToast('Owner Gmail login required!', 'warn');
+  if (!isAdminAuthenticated()) return showToast('Owner Gmail OTP login required!', 'warn');
   const p = products.find(prod => prod.id === productId);
-  if (!p || !Number.isFinite(value)) return showToast('Please enter a valid number', 'warn');
+  if (!p) return;
 
+  const isBooleanField = field === 'active' || field === 'bestSeller' || field === 'todayOffer';
   let sanitized = value;
-  if (field === 'originalPrice') sanitized = Math.max(1, Math.round(value));
-  else if (field === 'discount') sanitized = Math.min(95, Math.max(0, Math.round(value)));
-  else if (field === 'stock') sanitized = Math.max(0, Math.round(value));
-
-  if (BACKEND_CONFIG.USE_REMOTE_BACKEND) {
-    try {
-      const res = await fetch(`${BACKEND_CONFIG.API_BASE_URL}/admin/products/${encodeURIComponent(productId)}`, {
-        method: 'PATCH',
-        headers: getAdminHeaders(),
-        body: JSON.stringify({ [field]: sanitized })
-      });
-      const data = await res.json();
-      if (!res.ok || !data.success) {
-        return showToast(data.message || 'Failed to update product', 'warn');
-      }
-    } catch (err) {
-      console.warn('Backend offline, updating product locally:', err);
-    }
+  if (isBooleanField) {
+    sanitized = Boolean(value);
+  } else {
+    if (!Number.isFinite(value)) return showToast('Please enter a valid number', 'warn');
+    if (field === 'originalPrice') sanitized = Math.max(1, Math.round(value));
+    else if (field === 'discount') sanitized = Math.min(95, Math.max(0, Math.round(value)));
+    else if (field === 'stock') sanitized = Math.max(0, Math.round(value));
   }
+
+  const apiRes = await adminApiRequest(`/admin/products/${encodeURIComponent(productId)}`, 'PATCH', { [field]: sanitized });
+  if (!apiRes.ok) return;
 
   p[field] = sanitized;
   saveState(STORAGE_KEYS.PRODUCTS, products);
+  reconcileCartAndWishlistWithProducts();
+  if (BACKEND_CONFIG.USE_REMOTE_BACKEND) await syncWithBackend(true);
+  else refreshAllUI();
   showToast(`Updated ${p.name}`);
-  refreshAllUI();
 }
 
 async function adminAddProduct(e) {
   e.preventDefault();
-  if (!isAdminAuthenticated()) return showToast('Owner Gmail login required!', 'warn');
+  if (!isAdminAuthenticated()) return showToast('Owner Gmail OTP login required!', 'warn');
   const name = document.getElementById('adm-new-name').value.trim();
   const category = document.getElementById('adm-new-cat').value;
   const unit = document.getElementById('adm-new-unit').value.trim();
@@ -269,77 +407,49 @@ async function adminAddProduct(e) {
     return showToast('Enter valid product price and stock', 'warn');
   }
 
-  let newProd = null;
-  if (BACKEND_CONFIG.USE_REMOTE_BACKEND) {
-    try {
-      const res = await fetch(`${BACKEND_CONFIG.API_BASE_URL}/admin/products`, {
-        method: 'POST',
-        headers: getAdminHeaders(),
-        body: JSON.stringify({
-          name,
-          category,
-          unit,
-          originalPrice: Math.round(originalPrice),
-          discount: 15,
-          stock: Math.round(stock)
-        })
-      });
-      const data = await res.json();
-      if (!res.ok || !data.success) {
-        return showToast(data.message || 'Failed to add product', 'warn');
-      }
-      newProd = data.product;
-    } catch (err) {
-      console.warn('Backend offline, adding product locally:', err);
-    }
-  }
+  const apiRes = await adminApiRequest('/admin/products', 'POST', {
+    name,
+    category,
+    unit,
+    originalPrice: Math.round(originalPrice),
+    discount: 15,
+    stock: Math.round(stock)
+  });
+  if (!apiRes.ok) return;
 
-  if (!newProd) {
-    newProd = {
-      id: 'p-' + Date.now(),
-      name,
-      category,
-      unit,
-      originalPrice: Math.round(originalPrice),
-      discount: 15,
-      rating: 4.8,
-      reviews: 10,
-      stock: Math.round(stock),
-      active: true,
-      bestSeller: true,
-      todayOffer: true,
-      description: `Fresh ${name} for Ranchi delivery.`,
-      image: 'https://images.unsplash.com/photo-1610832958506-aa56368176cf?auto=format&fit=crop&w=1000&q=92'
-    };
-  }
+  const newProd = apiRes.data?.product || {
+    id: 'p-' + Date.now(),
+    name,
+    category,
+    unit,
+    originalPrice: Math.round(originalPrice),
+    discount: 15,
+    rating: 4.8,
+    reviews: 10,
+    stock: Math.round(stock),
+    active: true,
+    bestSeller: true,
+    todayOffer: true,
+    description: `Fresh ${name} for Ranchi delivery.`,
+    image: 'https://images.unsplash.com/photo-1610832958506-aa56368176cf?auto=format&fit=crop&w=1000&q=92'
+  };
 
   products.unshift(newProd);
   saveState(STORAGE_KEYS.PRODUCTS, products);
+  if (BACKEND_CONFIG.USE_REMOTE_BACKEND) await syncWithBackend(true);
+  else refreshAllUI();
   showToast(`${name} added!`);
-  refreshAllUI();
 }
 
 async function deleteAdminProduct(productId) {
-  if (!isAdminAuthenticated()) return showToast('Owner Gmail login required!', 'warn');
+  if (!isAdminAuthenticated()) return showToast('Owner Gmail OTP login required!', 'warn');
   if (pendingDeleteProductId !== productId) {
     pendingDeleteProductId = productId;
     return renderAdminView();
   }
 
-  if (BACKEND_CONFIG.USE_REMOTE_BACKEND) {
-    try {
-      const res = await fetch(`${BACKEND_CONFIG.API_BASE_URL}/admin/products/${encodeURIComponent(productId)}`, {
-        method: 'DELETE',
-        headers: getAdminHeaders()
-      });
-      const data = await res.json();
-      if (!res.ok || !data.success) {
-        return showToast(data.message || 'Failed to delete product', 'warn');
-      }
-    } catch (err) {
-      console.warn('Backend offline, deleting product locally:', err);
-    }
-  }
+  const apiRes = await adminApiRequest(`/admin/products/${encodeURIComponent(productId)}`, 'DELETE');
+  if (!apiRes.ok) return;
 
   products = products.filter(p => p.id !== productId);
   cart = cart.filter(c => c.productId !== productId);
@@ -348,12 +458,13 @@ async function deleteAdminProduct(productId) {
   saveState(STORAGE_KEYS.PRODUCTS, products);
   saveState(STORAGE_KEYS.CART, cart);
   saveState(STORAGE_KEYS.WISHLIST, wishlist);
+  if (BACKEND_CONFIG.USE_REMOTE_BACKEND) await syncWithBackend(true);
+  else refreshAllUI();
   showToast('Product deleted');
-  refreshAllUI();
 }
 
 async function updateSlotConfig(slotKey, field, val) {
-  if (!isAdminAuthenticated()) return showToast('Owner Gmail login required!', 'warn');
+  if (!isAdminAuthenticated()) return showToast('Owner Gmail OTP login required!', 'warn');
   if (!slotsConfig[slotKey]) slotsConfig[slotKey] = { ...DEFAULT_SLOTS[slotKey] };
 
   let sanitized = val;
@@ -362,23 +473,12 @@ async function updateSlotConfig(slotKey, field, val) {
     sanitized = Math.round(val);
   }
 
-  if (BACKEND_CONFIG.USE_REMOTE_BACKEND) {
-    try {
-      const res = await fetch(`${BACKEND_CONFIG.API_BASE_URL}/admin/slots/${encodeURIComponent(slotKey)}`, {
-        method: 'PATCH',
-        headers: getAdminHeaders(),
-        body: JSON.stringify({ [field]: sanitized })
-      });
-      const data = await res.json();
-      if (!res.ok || !data.success) {
-        return showToast(data.message || 'Failed to update slot', 'warn');
-      }
-    } catch (err) {
-      console.warn('Backend offline, updating slot locally:', err);
-    }
-  }
+  const apiRes = await adminApiRequest(`/admin/slots/${encodeURIComponent(slotKey)}`, 'PATCH', { [field]: sanitized });
+  if (!apiRes.ok) return;
 
   slotsConfig[slotKey][field] = sanitized;
   saveState(STORAGE_KEYS.SLOTS, slotsConfig);
+  if (BACKEND_CONFIG.USE_REMOTE_BACKEND) await syncWithBackend(true);
+  else refreshAllUI();
   showToast('Slot updated');
 }

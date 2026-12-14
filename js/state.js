@@ -3,6 +3,7 @@ let cart = [];
 let wishlist = [];
 let orders = [];
 let slotsConfig = {};
+let slotBookings = {};
 let userProfile = { name: '', mobile: '', address: '', location: 'Argora, Ranchi - 834001' };
 let selectedSlotKey = 'morning';
 let currentView = 'home';
@@ -56,15 +57,91 @@ function getCurrentISTHour() {
   return istTime.getHours();
 }
 
+let syncInProgress = false;
+
+function reconcileCartAndWishlistWithProducts() {
+  const prodMap = new Map(products.map(p => [p.id, p]));
+  let cartChanged = false;
+  let wishChanged = false;
+
+  const nextCart = [];
+  for (const item of cart) {
+    if (!item || item.qty <= 0) {
+      cartChanged = true;
+      continue;
+    }
+    const p = prodMap.get(item.productId);
+    if (!p || p.active === false || p.stock <= 0) {
+      cartChanged = true;
+      continue;
+    }
+    if (item.qty > p.stock) {
+      nextCart.push({ productId: item.productId, qty: p.stock });
+      cartChanged = true;
+    } else {
+      nextCart.push(item);
+    }
+  }
+  cart = nextCart;
+
+  const nextWish = wishlist.filter(id => {
+    const p = prodMap.get(id);
+    return Boolean(p && p.active !== false);
+  });
+  if (nextWish.length !== wishlist.length) wishChanged = true;
+  wishlist = nextWish;
+
+  if (cartChanged) saveState(STORAGE_KEYS.CART, cart);
+  if (wishChanged) saveState(STORAGE_KEYS.WISHLIST, wishlist);
+}
+
+async function syncWithBackend(silent = true) {
+  if (!BACKEND_CONFIG.USE_REMOTE_BACKEND || syncInProgress) return false;
+  syncInProgress = true;
+  try {
+    const res = await fetch(`${BACKEND_CONFIG.API_BASE_URL}/bootstrap?_t=${Date.now()}`, {
+      cache: 'no-store'
+    });
+    const data = await res.json();
+    if (!res.ok || !data.success) {
+      throw new Error(data.message || 'Bootstrap sync failed');
+    }
+    products = Array.isArray(data.products) ? data.products : [];
+    slotsConfig = data.slots && Object.keys(data.slots).length ? data.slots : { ...DEFAULT_SLOTS };
+    slotBookings = data.slotBookings && typeof data.slotBookings === 'object' ? data.slotBookings : {};
+    if (typeof isAdminAuthenticated === 'function' && isAdminAuthenticated() && typeof loadAdminOrders === 'function') {
+      await loadAdminOrders(true);
+    }
+    reconcileCartAndWishlistWithProducts();
+    refreshAllUI();
+    return true;
+  } catch (err) {
+    if (!silent) console.warn('Sync failed:', err);
+    return false;
+  } finally {
+    syncInProgress = false;
+  }
+}
+
+function isUserEditingForm() {
+  const active = document.activeElement;
+  if (!active) return false;
+  const tag = active.tagName;
+  if (tag !== 'INPUT' && tag !== 'TEXTAREA' && tag !== 'SELECT') return false;
+  return Boolean(active.closest('#view-admin') || active.closest('#checkout-modal'));
+}
+
 async function loadState() {
   if (BACKEND_CONFIG.USE_REMOTE_BACKEND) {
     try {
-      const res = await fetch(`${BACKEND_CONFIG.API_BASE_URL}/bootstrap`);
+      const res = await fetch(`${BACKEND_CONFIG.API_BASE_URL}/bootstrap?_t=${Date.now()}`, {
+        cache: 'no-store'
+      });
       const data = await res.json();
       if (data.success) {
-        products = Array.isArray(data.products) && data.products.length ? data.products : [...DEFAULT_PRODUCTS];
+        products = Array.isArray(data.products) ? data.products : [];
         slotsConfig = data.slots && Object.keys(data.slots).length ? data.slots : { ...DEFAULT_SLOTS };
-        orders = Array.isArray(data.orders) ? data.orders : [];
+        slotBookings = data.slotBookings && typeof data.slotBookings === 'object' ? data.slotBookings : {};
       } else {
         throw new Error(data.message || 'Bootstrap failed');
       }
@@ -86,9 +163,9 @@ async function loadState() {
     orders = loadJSON(STORAGE_KEYS.ORDERS, []);
   }
 
-  const validProductIds = new Set(products.map(p => p.id));
-  cart = loadJSON(STORAGE_KEYS.CART, []).filter(item => item && validProductIds.has(item.productId) && item.qty > 0);
-  wishlist = loadJSON(STORAGE_KEYS.WISHLIST, []).filter(id => validProductIds.has(id));
+  cart = loadJSON(STORAGE_KEYS.CART, []);
+  wishlist = loadJSON(STORAGE_KEYS.WISHLIST, []);
+  reconcileCartAndWishlistWithProducts();
   userProfile = loadJSON(STORAGE_KEYS.USER, { name: '', mobile: '', address: '', location: 'Argora, Ranchi - 834001' });
 
   const locSelect = document.getElementById('header-location-select');
@@ -116,6 +193,24 @@ async function loadState() {
   }
 
   refreshAllUI();
+
+  if (BACKEND_CONFIG.USE_REMOTE_BACKEND) {
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden && !isUserEditingForm()) {
+        syncWithBackend(true);
+      }
+    });
+    window.addEventListener('focus', () => {
+      if (!isUserEditingForm()) {
+        syncWithBackend(true);
+      }
+    });
+    setInterval(() => {
+      if (!document.hidden && !isUserEditingForm()) {
+        syncWithBackend(true);
+      }
+    }, 15000);
+  }
 }
 
 function refreshAllUI() {
@@ -160,6 +255,24 @@ function updateLocation(loc) {
     showToast(`Delivery available in ${loc}`);
   }
   refreshAllUI();
+
+  if (BACKEND_CONFIG.USE_REMOTE_BACKEND) {
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden && !isUserEditingForm()) {
+        syncWithBackend(true);
+      }
+    });
+    window.addEventListener('focus', () => {
+      if (!isUserEditingForm()) {
+        syncWithBackend(true);
+      }
+    });
+    setInterval(() => {
+      if (!document.hidden && !isUserEditingForm()) {
+        syncWithBackend(true);
+      }
+    }, 15000);
+  }
 }
 
 function switchView(viewName) {
@@ -186,6 +299,7 @@ function switchView(viewName) {
   if (viewName === 'shop') renderShopView();
   if (viewName === 'orders') renderOrdersView();
   if (viewName === 'admin') renderAdminView();
+  if (BACKEND_CONFIG.USE_REMOTE_BACKEND) syncWithBackend(true);
   window.scrollTo({ top: 0, behavior: 'smooth' });
   if (window.lucide) lucide.createIcons();
 }

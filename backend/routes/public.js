@@ -38,10 +38,18 @@ router.post('/orders', async (req, res) => {
   }
 });
 
-// 4. Customer Orders Lookup by Mobile
+// 4. Customer Orders Lookup by Mobile (strictly requires 10-digit mobile number)
 router.get('/orders', async (req, res) => {
+  const mobile = (req.query.mobile || '').trim();
+  if (!/^\d{10}$/.test(mobile)) {
+    return res.status(400).json({
+      success: false,
+      message: 'Valid 10-digit mobile number is required to view orders.',
+      orders: []
+    });
+  }
+
   try {
-    const mobile = (req.query.mobile || '').trim();
     const orders = await getOrdersByMobile(mobile);
     res.json({ success: true, orders });
   } catch (err) {
