@@ -19,10 +19,15 @@ function isAdminAuthenticated() {
 }
 
 function getAdminHeaders() {
+  let pin = ADMIN_OWNER_AUTH.ownerPin;
+  try {
+    const session = JSON.parse(sessionStorage.getItem(STORAGE_KEYS.ADMIN_AUTH) || 'null');
+    if (session && session.pin) pin = session.pin;
+  } catch (e) {}
   return {
     'Content-Type': 'application/json',
     'x-admin-email': ADMIN_OWNER_AUTH.allowedEmail,
-    'x-admin-pin': ADMIN_OWNER_AUTH.ownerPin
+    'x-admin-pin': pin
   };
 }
 
@@ -71,7 +76,7 @@ async function handleAdminOwnerLogin(e) {
   }
 
   errBox.classList.add('hidden');
-  sessionStorage.setItem(STORAGE_KEYS.ADMIN_AUTH, JSON.stringify({ email: emailInput, loggedInAt: Date.now() }));
+  sessionStorage.setItem(STORAGE_KEYS.ADMIN_AUTH, JSON.stringify({ email: emailInput, pin: passInput, loggedInAt: Date.now() }));
   showToast('Welcome Owner! Admin Panel unlocked.');
   renderAdminView();
 }
