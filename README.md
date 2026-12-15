@@ -5,8 +5,8 @@ when any problem occurs
 
 1. Import this repository in Vercel.
 2. Leave Framework Preset on "Other".
-3. Keep the root directory as the repository root.
-4. Use `/` as the output directory for static files.
+3. Set Root Directory to the repository root (`.` or leave it blank); it must be a directory, not `index.html`.
+4. Leave Build Command blank. The static output directory is the repository root (`.`), configured in `vercel.json`.
 5. Deploy. Vercel serves `index.html` and proxies `/api/*` to the Render backend through `vercel.json`.
 
 No frontend environment variables are required. The backend API URL is configured by the rewrite in `vercel.json`.
