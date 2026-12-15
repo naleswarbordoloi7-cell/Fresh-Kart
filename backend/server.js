@@ -11,6 +11,19 @@ const adminRoutes = require('./routes/admin');
 
 const app = express();
 
+const isPlaceholderSecret = value =>
+  !value || /^<[^>]+>$/.test(value);
+
+const adminPassword = (process.env.ADMIN_PASSWORD || '').trim();
+const adminSessionSecret = (process.env.ADMIN_SESSION_SECRET || '').trim();
+
+if (isPlaceholderSecret(adminPassword) || Buffer.byteLength(adminPassword) < 10) {
+  console.error('ADMIN_PASSWORD is missing or too short. Secure admin login is disabled.');
+}
+if (isPlaceholderSecret(adminSessionSecret) || Buffer.byteLength(adminSessionSecret) < 32) {
+  console.error('ADMIN_SESSION_SECRET is missing or too short. Secure admin login is disabled.');
+}
+
 app.use(cors());
 app.use(express.json({ limit: '2mb' }));
 

@@ -10,6 +10,21 @@
 
 No frontend environment variables are required. The backend API URL is configured by the rewrite in `vercel.json`.
 
+## Render Admin Login
+
+Set these environment variables in the Render service, then restart the service:
+
+- `ADMIN_PASSWORD`: a unique password with at least 10 characters
+- `ADMIN_SESSION_SECRET`: a random secret with at least 32 characters
+
+Generate a session secret locally with:
+
+```sh
+node -e "console.log(require('crypto').randomBytes(48).toString('base64'))"
+```
+
+Use the Render dashboard's Environment tab. Do not add real passwords or secrets to `.env.example`, GitHub, or frontend files.
+
 ## Render Environment
 
 Configure these variables on the Render backend service (not in Vercel):
