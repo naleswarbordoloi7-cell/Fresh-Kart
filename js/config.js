@@ -16,7 +16,7 @@ const STORAGE_KEYS = {
   ORDERS: 'fk_orders_v5',
   SLOTS: 'fk_slots_v5',
   USER: 'fk_user_v5',
-  ADMIN_AUTH: 'fk_admin_owner_session_v1'
+  ADMIN_AUTH: 'fk_admin_owner_session_v2'
 };
 
 const ADMIN_OWNER_AUTH = {

@@ -9,7 +9,6 @@ function switchAdminTab(tabName) {
   renderAdminView();
 }
 
-let adminOtpCooldownTimer = null;
 let adminOrdersLoaded = false;
 
 async function loadAdminOrders(silent = false) {
@@ -56,7 +55,7 @@ async function adminApiRequest(endpoint, method, body = null) {
     const res = await fetch(`${BACKEND_CONFIG.API_BASE_URL}${endpoint}`, options);
     const data = await res.json();
     if (res.status === 401) {
-      logoutAdminOwner('Session expired. Please login with a new Gmail OTP.');
+      logoutAdminOwner('Admin session expired. Please sign in again.');
       return { ok: false, expired: true, data };
     }
     if (!res.ok || !data.success) {
@@ -70,104 +69,39 @@ async function adminApiRequest(endpoint, method, body = null) {
   }
 }
 
-function startOtpCooldown(seconds = 60) {
-  const resendBtn = document.getElementById('admin-resend-otp-btn');
-  if (!resendBtn) return;
-  if (adminOtpCooldownTimer) clearInterval(adminOtpCooldownTimer);
-  let remaining = seconds;
-  resendBtn.disabled = true;
-  resendBtn.classList.add('opacity-50', 'cursor-not-allowed');
-  resendBtn.textContent = `Resend in ${remaining}s`;
-  adminOtpCooldownTimer = setInterval(() => {
-    remaining -= 1;
-    if (remaining <= 0) {
-      clearInterval(adminOtpCooldownTimer);
-      adminOtpCooldownTimer = null;
-      resendBtn.disabled = false;
-      resendBtn.classList.remove('opacity-50', 'cursor-not-allowed');
-      resendBtn.textContent = 'Resend New OTP';
-    } else {
-      resendBtn.textContent = `Resend in ${remaining}s`;
-    }
-  }, 1000);
-}
-
-async function sendAdminOtp() {
+async function handleAdminOwnerLogin(e) {
+  e.preventDefault();
   const emailInput = (document.getElementById('admin-login-email')?.value || '').trim().toLowerCase();
+  const passwordInput = document.getElementById('admin-login-password');
+  const password = passwordInput?.value || '';
   const errBox = document.getElementById('admin-login-error');
   const statusBox = document.getElementById('admin-login-status');
-  const otpSection = document.getElementById('admin-otp-section');
-  const otpInput = document.getElementById('admin-login-otp');
-  const sendBtn = document.getElementById('admin-send-otp-btn');
+  const loginBtn = document.getElementById('admin-login-btn');
 
   errBox.classList.add('hidden');
   statusBox.classList.add('hidden');
 
   if (emailInput !== ADMIN_OWNER_AUTH.allowedEmail) {
-    errBox.textContent = 'Access Denied: Only Freshkartranchi@gmail.com (Owner Gmail) can receive Admin OTP.';
+    errBox.textContent = 'Only the authorized owner Gmail can access the Admin Panel.';
+    errBox.classList.remove('hidden');
+    return;
+  }
+  if (!password) {
+    errBox.textContent = 'Enter your admin password.';
     errBox.classList.remove('hidden');
     return;
   }
 
-  if (sendBtn) sendBtn.disabled = true;
+  if (loginBtn) loginBtn.disabled = true;
   try {
-    const res = await fetch(`${BACKEND_CONFIG.API_BASE_URL}/admin/send-otp`, {
+    const res = await fetch(`${BACKEND_CONFIG.API_BASE_URL}/admin/login`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email: emailInput })
-    });
-    const data = await res.json();
-    if (!res.ok || !data.success) {
-      errBox.textContent = data.message || 'Could not send OTP. Please try again.';
-      errBox.classList.remove('hidden');
-      return;
-    }
-
-    if (otpInput) otpInput.value = '';
-    if (otpSection) otpSection.classList.remove('hidden');
-    statusBox.textContent = data.message || 'New OTP sent to Freshkartranchi@gmail.com!';
-    statusBox.classList.remove('hidden');
-    startOtpCooldown(60);
-    if (otpInput) otpInput.focus();
-  } catch (err) {
-    errBox.textContent = 'Server unreachable. Please make sure node server.js is running.';
-    errBox.classList.remove('hidden');
-  } finally {
-    if (sendBtn) sendBtn.disabled = false;
-  }
-}
-
-async function handleAdminOwnerLogin(e) {
-  e.preventDefault();
-  const emailInput = (document.getElementById('admin-login-email')?.value || '').trim().toLowerCase();
-  const otpInput = (document.getElementById('admin-login-otp')?.value || '').trim();
-  const errBox = document.getElementById('admin-login-error');
-  const statusBox = document.getElementById('admin-login-status');
-  const verifyBtn = document.getElementById('admin-verify-otp-btn');
-
-  errBox.classList.add('hidden');
-
-  if (emailInput !== ADMIN_OWNER_AUTH.allowedEmail) {
-    errBox.textContent = 'Access Denied: Only Freshkartranchi@gmail.com (Owner Gmail) can access Admin Panel.';
-    errBox.classList.remove('hidden');
-    return;
-  }
-  if (!otpInput || otpInput.length < 6) {
-    errBox.textContent = 'Please click "Send New OTP to Gmail" and enter the OTP from your inbox.';
-    errBox.classList.remove('hidden');
-    return;
-  }
-
-  if (verifyBtn) verifyBtn.disabled = true;
-  try {
-    const res = await fetch(`${BACKEND_CONFIG.API_BASE_URL}/admin/verify-otp`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email: emailInput, otp: otpInput })
+      body: JSON.stringify({ email: emailInput, password })
     });
     const data = await res.json();
     if (!res.ok || !data.success || !data.accessToken) {
-      errBox.textContent = data.message || 'Invalid or expired OTP. Request a new OTP.';
+      errBox.textContent = data.message || 'Admin sign-in failed.';
       errBox.classList.remove('hidden');
       return;
     }
@@ -176,17 +110,15 @@ async function handleAdminOwnerLogin(e) {
       STORAGE_KEYS.ADMIN_AUTH,
       JSON.stringify({ email: data.email || emailInput, accessToken: data.accessToken, loggedInAt: Date.now() })
     );
-    if (statusBox) statusBox.classList.add('hidden');
-    const otpEl = document.getElementById('admin-login-otp');
-    if (otpEl) otpEl.value = '';
-    showToast('Gmail OTP verified! Admin Panel unlocked.');
+    passwordInput.value = '';
+    showToast('Admin login successful.');
     await loadAdminOrders(true);
     renderAdminView();
   } catch (err) {
-    errBox.textContent = 'Server unreachable. Unable to verify OTP.';
+    errBox.textContent = 'Server unreachable. Unable to sign in.';
     errBox.classList.remove('hidden');
   } finally {
-    if (verifyBtn) verifyBtn.disabled = false;
+    if (loginBtn) loginBtn.disabled = false;
   }
 }
 
@@ -198,12 +130,10 @@ function logoutAdminOwner(customMessage = 'Admin logged out') {
   } else {
     orders = [];
   }
-  const otpSection = document.getElementById('admin-otp-section');
-  const otpInput = document.getElementById('admin-login-otp');
+  const passwordInput = document.getElementById('admin-login-password');
   const statusBox = document.getElementById('admin-login-status');
   const errBox = document.getElementById('admin-login-error');
-  if (otpSection) otpSection.classList.add('hidden');
-  if (otpInput) otpInput.value = '';
+  if (passwordInput) passwordInput.value = '';
   if (statusBox) statusBox.classList.add('hidden');
   if (errBox) errBox.classList.add('hidden');
   showToast(customMessage, customMessage.includes('expired') ? 'warn' : 'success');
@@ -376,7 +306,7 @@ function renderAdminView() {
 }
 
 async function adminUpdateOrderStatus(orderId, nextStatus) {
-  if (!isAdminAuthenticated()) return showToast('Owner Gmail OTP login required!', 'warn');
+  if (!isAdminAuthenticated()) return showToast('Owner Gmail and admin password login required!', 'warn');
   const order = orders.find(o => o.id === orderId);
   if (!order) return;
 
@@ -404,7 +334,7 @@ async function adminUpdateOrderStatus(orderId, nextStatus) {
 }
 
 async function updateProductField(productId, field, value) {
-  if (!isAdminAuthenticated()) return showToast('Owner Gmail OTP login required!', 'warn');
+  if (!isAdminAuthenticated()) return showToast('Owner Gmail and admin password login required!', 'warn');
   const p = products.find(prod => prod.id === productId);
   if (!p) return;
 
@@ -514,7 +444,7 @@ async function applyAdminImageUrl(productId) {
 
 async function adminAddProduct(e) {
   e.preventDefault();
-  if (!isAdminAuthenticated()) return showToast('Owner Gmail OTP login required!', 'warn');
+  if (!isAdminAuthenticated()) return showToast('Owner Gmail and admin password login required!', 'warn');
   const name = document.getElementById('adm-new-name').value.trim();
   const category = document.getElementById('adm-new-cat').value;
   const unit = document.getElementById('adm-new-unit').value.trim();
@@ -566,7 +496,7 @@ async function adminAddProduct(e) {
 }
 
 async function deleteAdminProduct(productId) {
-  if (!isAdminAuthenticated()) return showToast('Owner Gmail OTP login required!', 'warn');
+  if (!isAdminAuthenticated()) return showToast('Owner Gmail and admin password login required!', 'warn');
   if (pendingDeleteProductId !== productId) {
     pendingDeleteProductId = productId;
     return renderAdminView();
@@ -588,7 +518,7 @@ async function deleteAdminProduct(productId) {
 }
 
 async function updateSlotConfig(slotKey, field, val) {
-  if (!isAdminAuthenticated()) return showToast('Owner Gmail OTP login required!', 'warn');
+  if (!isAdminAuthenticated()) return showToast('Owner Gmail and admin password login required!', 'warn');
   if (!slotsConfig[slotKey]) slotsConfig[slotKey] = { ...DEFAULT_SLOTS[slotKey] };
 
   let sanitized = val;

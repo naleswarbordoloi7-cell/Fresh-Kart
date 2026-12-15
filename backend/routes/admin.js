@@ -1,6 +1,4 @@
 const express = require('express');
-const crypto = require('crypto');
-const nodemailer = require('nodemailer');
 const { ADMIN_CONFIG } = require('../config');
 const {
   updateOrderStatus,
@@ -8,12 +6,13 @@ const {
   createProduct,
   updateProduct,
   deleteProduct,
-  updateSlot,
-  storeAdminOtp,
-  consumeAdminOtp,
-  clearAdminOtp
+  updateSlot
 } = require('../db');
-const { verifyOwner } = require('../middleware/auth');
+const {
+  verifyOwner,
+  verifyAdminPassword,
+  createAdminSessionToken
+} = require('../middleware/auth');
 
 const router = express.Router();
 const VALID_ORDER_STATUSES = new Set(['Confirmed', 'Packed', 'Out for Delivery', 'Delivered', 'Cancelled']);
@@ -45,88 +44,35 @@ function getFlexibleFields(body, knownFields) {
   return fields;
 }
 
-const transporter = nodemailer.createTransport({
-  host: 'smtp.gmail.com',
-  port: 587,
-  secure: false,
-  auth: {
-    user: process.env.EMAIL_USER,
-    pass: process.env.EMAIL_PASS
-  }
-});
+router.post('/login', (req, res) => {
+  const body = req.body || {};
+  const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
+  const password = typeof body.password === 'string' ? body.password : '';
+  const configuredPassword = process.env.ADMIN_PASSWORD || '';
+  const sessionSecret = process.env.ADMIN_SESSION_SECRET || '';
+  const isPlaceholder = value => /^<[^>]+>$/.test(value);
 
-// 2A. Admin: Send a one-time OTP to the owner Gmail address
-router.post('/send-otp', async (req, res) => {
-  const email = (req.body.email || '').trim().toLowerCase();
-  if (email !== ADMIN_CONFIG.allowedEmail) {
-    return res.status(403).json({
+  if (!email || !password) {
+    return res.status(400).json({ success: false, message: 'Owner Gmail and admin password are required.' });
+  }
+  if (Buffer.byteLength(configuredPassword) < 16 ||
+      Buffer.byteLength(sessionSecret) < 32 ||
+      isPlaceholder(configuredPassword) ||
+      isPlaceholder(sessionSecret)) {
+    return res.status(503).json({
       success: false,
-      message: 'Access Denied: Only Freshkartranchi@gmail.com (Owner Gmail) can receive Admin OTP.'
+      message: 'Admin password login is not configured securely on the server.'
     });
   }
-
-  if (!process.env.EMAIL_USER || !process.env.EMAIL_PASS) {
-    return res.status(500).json({
-      success: false,
-      message: 'Gmail SMTP is not configured on the server (EMAIL_USER / EMAIL_PASS are required).'
-    });
+  if (email !== ADMIN_CONFIG.allowedEmail || !verifyAdminPassword(password)) {
+    return res.status(401).json({ success: false, message: 'Invalid owner Gmail or admin password.' });
   }
 
-  const otp = crypto.randomInt(100000, 1000000).toString();
-  try {
-    await storeAdminOtp(email, otp);
-    await transporter.sendMail({
-      from: `"Fresh Kart Admin" <${process.env.EMAIL_USER}>`,
-      to: email,
-      subject: 'Fresh Kart Admin Login OTP',
-      text: `Your Fresh Kart Admin OTP is ${otp}. It is valid for 5 minutes.`,
-      html: `<h2>Your Fresh Kart Admin OTP is: <b>${otp}</b></h2><p>Valid for 5 minutes.</p>`
-    });
-    res.json({
-      success: true,
-      message: 'A new unique OTP has been sent to Freshkartranchi@gmail.com. Check your Gmail inbox.'
-    });
-  } catch (err) {
-    await clearAdminOtp(email, otp);
-    console.error('Admin OTP send error:', err);
-    res.status(500).json({ success: false, message: 'Failed to send OTP. Check Gmail SMTP settings.' });
-  }
-});
-
-// 2B. Admin: Verify the one-time OTP and issue a session token
-router.post('/verify-otp', async (req, res) => {
-  const email = (req.body.email || '').trim().toLowerCase();
-  const otp = (req.body.otp || '').trim();
-
-  if (email !== ADMIN_CONFIG.allowedEmail) {
-    return res.status(403).json({
-      success: false,
-      message: 'Access Denied: Only Freshkartranchi@gmail.com can access Admin Panel.'
-    });
-  }
-
-  if (!/^\d{6}$/.test(otp)) {
-    return res.status(400).json({ success: false, message: 'Please enter the valid OTP received in your Gmail.' });
-  }
-
-  try {
-    const accessToken = await consumeAdminOtp(email, otp);
-    if (!accessToken) {
-      return res.status(401).json({
-        success: false,
-        message: 'Invalid or expired OTP. Please request a new OTP.'
-      });
-    }
-
-    res.json({
-      success: true,
-      accessToken,
-      email
-    });
-  } catch (err) {
-    console.error('Admin OTP verification error:', err);
-    res.status(500).json({ success: false, message: 'Unable to verify OTP. Please try again.' });
-  }
+  res.json({
+    success: true,
+    accessToken: createAdminSessionToken(email),
+    email
+  });
 });
 
 // 4B. Admin: Fetch All Customer Orders (Owner Authenticated Only)

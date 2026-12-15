@@ -23,7 +23,7 @@ app.use('/api', (req, res, next) => {
 });
 
 app.use('/api', (req, res, next) => {
-  if (req.path === '/health' || isDatabaseReady()) return next();
+  if (req.path === '/health' || req.path === '/admin/login' || isDatabaseReady()) return next();
   res.status(503).json({ success: false, message: 'Database is temporarily unavailable. Please retry shortly.' });
 });
 

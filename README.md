@@ -13,7 +13,9 @@ No frontend environment variables are required. The backend API URL is configure
 
 ## Backend Environment
 
-Set `MONGO_URI`, `EMAIL_USER`, and `EMAIL_PASS` in the backend host's environment (for example, Render). `MONGO_URI` should be the MongoDB Atlas driver URI for the `freshkart` database; URL-encode any special characters in the database password. Configure Atlas Network Access to allow the backend host's outbound IP addresses.
+Set `MONGO_URI`, `ADMIN_PASSWORD`, and `ADMIN_SESSION_SECRET` in the backend host's environment (for example, Render). `MONGO_URI` should be the MongoDB Atlas driver URI for the `freshkart` database; URL-encode any special characters in the database password. Use a unique admin password with at least 16 characters. Generate the separate session secret with `node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"`. Configure Atlas Network Access to allow the backend host's outbound IP addresses.
 
 The HTTP server remains available while Atlas is unreachable; `/api/health` reports the database state, and data APIs return `503` until MongoDB is ready. The backend retries an initial connection failure and uses MongoDB as the source of truth for products and delivery slots; clients do not display cached product or slot data when the backend is offline. Product and slot documents accept additional JSON fields while their core fields and order calculations remain validated by the application.
+
+Admin password login does not require MongoDB, but all admin data changes still require the database. Login sessions are signed and expire after eight hours. Keep both admin secrets out of Git; rotating `ADMIN_SESSION_SECRET` invalidates existing sessions. Admin users must sign in again after this password-login update.
 

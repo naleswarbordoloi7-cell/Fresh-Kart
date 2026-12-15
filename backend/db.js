@@ -90,23 +90,10 @@ const slotBookingSchema = new mongoose.Schema({
   count: { type: Number, default: 0 }
 }, { versionKey: false });
 
-const adminAuthSchema = new mongoose.Schema({
-  _id: { type: String, required: true },
-  otpHash: String,
-  otpExpiresAt: Date,
-  accessTokenHash: String,
-  sessionExpiresAt: Date
-}, { versionKey: false });
-
 const Product = mongoose.models.Product || mongoose.model('Product', productSchema);
 const Order = mongoose.models.Order || mongoose.model('Order', orderSchema);
 const Slot = mongoose.models.Slot || mongoose.model('Slot', slotSchema);
 const SlotBooking = mongoose.models.SlotBooking || mongoose.model('SlotBooking', slotBookingSchema);
-const AdminAuth = mongoose.models.AdminAuth || mongoose.model('AdminAuth', adminAuthSchema);
-
-function hashValue(value) {
-  return crypto.createHash('sha256').update(value).digest('hex');
-}
 
 function sortProducts(products) {
   return products.sort((first, second) => {
@@ -331,48 +318,6 @@ async function updateSlot(key, fields) {
   return result.matchedCount > 0;
 }
 
-async function storeAdminOtp(email, otp) {
-  await AdminAuth.findOneAndUpdate(
-    { _id: email },
-    {
-      $set: { otpHash: hashValue(otp), otpExpiresAt: new Date(Date.now() + 5 * 60 * 1000) },
-    },
-    { upsert: true, new: true }
-  );
-}
-
-async function consumeAdminOtp(email, otp) {
-  const accessToken = crypto.randomBytes(32).toString('hex');
-  const authRecord = await AdminAuth.findOneAndUpdate(
-    { _id: email, otpHash: hashValue(otp), otpExpiresAt: { $gt: new Date() } },
-    {
-      $set: {
-        accessTokenHash: hashValue(accessToken),
-        sessionExpiresAt: new Date(Date.now() + 8 * 60 * 60 * 1000)
-      },
-      $unset: { otpHash: '', otpExpiresAt: '' }
-    },
-    { new: true }
-  );
-  return authRecord ? accessToken : null;
-}
-
-async function clearAdminOtp(email, otp) {
-  await AdminAuth.updateOne(
-    { _id: email, otpHash: hashValue(otp) },
-    { $unset: { otpHash: '', otpExpiresAt: '' } }
-  );
-}
-
-async function verifyAdminSession(email, accessToken) {
-  const record = await AdminAuth.exists({
-    _id: email,
-    accessTokenHash: hashValue(accessToken),
-    sessionExpiresAt: { $gt: new Date() }
-  });
-  return Boolean(record);
-}
-
 module.exports = {
   initDatabase,
   isDatabaseReady,
@@ -384,9 +329,5 @@ module.exports = {
   createProduct,
   updateProduct,
   deleteProduct,
-  updateSlot,
-  storeAdminOtp,
-  consumeAdminOtp,
-  clearAdminOtp,
-  verifyAdminSession
+  updateSlot
 };
