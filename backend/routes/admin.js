@@ -55,7 +55,7 @@ router.post('/login', (req, res) => {
   if (!email || !password) {
     return res.status(400).json({ success: false, message: 'Owner Gmail and admin password are required.' });
   }
-  if (Buffer.byteLength(configuredPassword) < 16 ||
+  if (Buffer.byteLength(configuredPassword) < 10 ||
       Buffer.byteLength(sessionSecret) < 32 ||
       isPlaceholder(configuredPassword) ||
       isPlaceholder(sessionSecret)) {
