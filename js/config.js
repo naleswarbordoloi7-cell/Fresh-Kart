@@ -1,6 +1,11 @@
 const BACKEND_CONFIG = {
   USE_REMOTE_BACKEND: true,
-  API_BASE_URL: '/api'
+  API_BASE_URL: (
+    window.location.hostname === 'localhost' ||
+    window.location.hostname === '127.0.0.1'
+  )
+    ? '/api'
+    : 'https://fresh-kart-barj.onrender.com/api'
 };
 
 const COMPANY_INFO = {
