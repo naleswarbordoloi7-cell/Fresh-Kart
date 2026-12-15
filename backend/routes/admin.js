@@ -8,6 +8,7 @@ const {
   deleteProduct,
   updateSlot
 } = require('../db');
+const { syncOrderToGoogleSheet } = require('../google-sheets');
 const {
   verifyOwner,
   verifyAdminPassword,
@@ -70,7 +71,7 @@ router.post('/login', (req, res) => {
 
   res.json({
     success: true,
-    accessToken: createAdminSessionToken(email),
+    token: createAdminSessionToken(email),
     email
   });
 });
@@ -94,8 +95,9 @@ router.patch('/orders/:id/status', verifyOwner, async (req, res) => {
   }
 
   try {
-    const found = await updateOrderStatus(id, status);
-    if (!found) return res.status(404).json({ success: false, message: 'Order not found' });
+    const updatedOrder = await updateOrderStatus(id, status);
+    if (!updatedOrder) return res.status(404).json({ success: false, message: 'Order not found' });
+    syncOrderToGoogleSheet(updatedOrder);
     res.json({ success: true });
   } catch (err) {
     res.status(400).json({ success: false, message: err.message });

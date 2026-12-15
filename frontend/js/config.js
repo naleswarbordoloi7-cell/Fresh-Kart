@@ -10,13 +10,10 @@ const COMPANY_INFO = {
 };
 
 const STORAGE_KEYS = {
-  PRODUCTS: 'fk_products_v5',
   CART: 'fk_cart_v5',
   WISHLIST: 'fk_wishlist_v5',
-  ORDERS: 'fk_orders_v5',
-  SLOTS: 'fk_slots_v5',
   USER: 'fk_user_v5',
-  ADMIN_AUTH: 'fk_admin_owner_session_v2'
+  ADMIN_AUTH: 'fk_admin_owner_session_v3'
 };
 
 const ADMIN_OWNER_AUTH = {
@@ -102,21 +99,3 @@ const DEFAULT_PRODUCTS = [
   { id: 'p-15', name: 'Family Combo Pack', category: 'Combo Packs', unit: '5 kg Assorted', originalPrice: 399, discount: 25, rating: 4.9, reviews: 134, stock: 20, active: true, bestSeller: true, todayOffer: true, description: 'Weekly family basket with Potato, Onion, Tomato, Apple, Banana & Seasonal Greens.', image: 'https://images.unsplash.com/photo-1542838132-92c53300491e?auto=format&fit=crop&w=900&q=92' }
 ];
 
-const DEFAULT_SLOTS = {
-  morning: {
-    key: 'morning',
-    label: 'Morning Slot',
-    time: '8:00 AM – 11:00 AM',
-    cutoffHour: 10,
-    capacity: 25,
-    enabled: true
-  },
-  evening: {
-    key: 'evening',
-    label: 'Evening Slot',
-    time: '5:00 PM – 7:00 PM',
-    cutoffHour: 16,
-    capacity: 25,
-    enabled: true
-  }
-};

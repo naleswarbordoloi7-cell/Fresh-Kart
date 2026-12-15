@@ -1,9 +1,63 @@
 const crypto = require('crypto');
 const mongoose = require('mongoose');
+const fs = require('fs');
+const path = require('path');
 const { DEFAULT_PRODUCTS, DEFAULT_SLOTS } = require('./config');
 
 let databaseInitialized = false;
 let databaseReady = false;
+let localProducts = null;
+let localOrders = null;
+let localSlots = null;
+let localSlotBookings = null;
+const localDataFile = path.join(__dirname, 'data', 'freshkart-data.json');
+
+function mongoUriConfigured() {
+  return Boolean((process.env.MONGO_URI || '').trim());
+}
+
+function clone(value) {
+  return JSON.parse(JSON.stringify(value));
+}
+
+function initializeLocalData() {
+  let saved = null;
+  try {
+    if (fs.existsSync(localDataFile)) {
+      saved = JSON.parse(fs.readFileSync(localDataFile, 'utf8'));
+    }
+  } catch (error) {
+    console.warn('Could not read local fallback database:', error.message);
+  }
+
+  localProducts = saved?.products ? clone(saved.products) : clone(DEFAULT_PRODUCTS);
+  localOrders = saved?.orders ? clone(saved.orders) : [];
+  localSlots = saved?.slots ? clone(DEFAULT_SLOTS.reduce((result, slot) => {
+    result[slot.key] = slot;
+    return result;
+  }, {})) : clone(DEFAULT_SLOTS.reduce((result, slot) => {
+    result[slot.key] = slot;
+    return result;
+  }, {}));
+  localSlotBookings = saved?.slotBookings ? clone(saved.slotBookings) : {};
+  if (saved?.slots) localSlots = clone(saved.slots);
+  databaseInitialized = true;
+  databaseReady = true;
+}
+
+function saveLocalData() {
+  try {
+    fs.mkdirSync(path.dirname(localDataFile), { recursive: true });
+    fs.writeFileSync(localDataFile, JSON.stringify({
+      products: localProducts,
+      orders: localOrders,
+      slots: localSlots,
+      slotBookings: localSlotBookings
+    }, null, 2));
+  } catch (error) {
+    console.warn('Could not persist local fallback database:', error.message);
+  }
+}
 
 mongoose.connection.on('connected', () => {
   if (databaseInitialized) databaseReady = true;
@@ -60,6 +114,10 @@ const orderSchema = new mongoose.Schema({
   subtotal: { type: Number, required: true },
   deliveryFee: { type: Number, required: true },
   grandTotal: { type: Number, required: true },
+  deliveryExpense: { type: Number, default: 0 },
+  paymentMethod: { type: String, default: 'Cash on Delivery' },
+  deliveryPerson: String,
+  deliveryNotes: String,
   status: { type: String, default: 'Confirmed' },
   createdAt: { type: String, required: true },
   createdAtSort: { type: Date, required: true }
@@ -109,7 +167,9 @@ function sortProducts(products) {
 async function initDatabase() {
   const mongoUri = (process.env.MONGO_URI || '').trim();
   if (!mongoUri) {
-    throw new Error('MONGO_URI is required to connect to MongoDB Atlas.');
+    initializeLocalData();
+    console.log('MongoDB URI not configured; using local JSON fallback database.');
+    return;
   }
 
   await mongoose.connect(mongoUri);
@@ -126,10 +186,19 @@ async function initDatabase() {
 }
 
 function isDatabaseReady() {
+  if (!mongoUriConfigured()) return databaseReady;
   return databaseReady && mongoose.connection.readyState === 1;
 }
 
 async function getBootstrapData() {
+  if (!mongoUriConfigured()) {
+    const slots = clone(localSlots || {});
+    return {
+      products: sortProducts(clone(localProducts || [])),
+      slots,
+      slotBookings: clone(localSlotBookings || {})
+    };
+  }
   const [products, slotRows, bookings] = await Promise.all([
     Product.find(),
     Slot.find(),
@@ -157,6 +226,57 @@ async function getBootstrapData() {
 }
 
 async function placeOrder({ customerName, mobile, area, address, deliveryDate, slotKey, items }) {
+  if (!mongoUriConfigured()) {
+    const slot = localSlots[slotKey];
+    if (!slot || !slot.enabled) throw new Error('Selected delivery slot is disabled or invalid.');
+
+    const bookingKey = `${deliveryDate}|${slotKey}`;
+    const nextBookingCount = (localSlotBookings[bookingKey] || 0) + 1;
+    if (nextBookingCount > slot.capacity) throw new Error('Selected slot is full for this date.');
+
+    let subtotal = 0;
+    const verifiedItems = [];
+    for (const item of items) {
+      const qty = Number(item.qty);
+      if (!Number.isInteger(qty) || qty <= 0) throw new Error('Invalid item quantity.');
+      const product = localProducts.find(candidate => candidate.id === (item.id || item.productId));
+      if (!product || !product.active) throw new Error('Product unavailable.');
+      if (product.stock < qty) throw new Error(`Only ${product.stock} ${product.unit} left for ${product.name}.`);
+      const unitPrice = Math.max(1, Math.round(product.originalPrice * (1 - (product.discount || 0) / 100)));
+      subtotal += unitPrice * qty;
+      verifiedItems.push({ id: product.id, name: product.name, unit: product.unit, qty, price: unitPrice });
+      product.stock -= qty;
+    }
+
+    if (subtotal < 100) throw new Error('Minimum order amount is ₹100.');
+    const deliveryFee = subtotal >= 200 ? 0 : 25;
+    const grandTotal = subtotal + deliveryFee;
+    const now = new Date();
+    const order = {
+      id: `FK-${now.getTime().toString(36).toUpperCase()}-${crypto.randomBytes(3).toString('hex').toUpperCase()}`,
+      customerName,
+      mobile,
+      area,
+      address,
+      deliveryDate,
+      slotKey,
+      slotLabel: `${slot.label} (${slot.time})`,
+      items: verifiedItems,
+      subtotal,
+      deliveryFee,
+      grandTotal,
+      deliveryExpense: 0,
+      paymentMethod: 'Cash on Delivery',
+      status: 'Confirmed',
+      createdAt: now.toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' }),
+      createdAtSort: now.toISOString()
+    };
+    localSlotBookings[bookingKey] = nextBookingCount;
+    localOrders.unshift(order);
+    saveLocalData();
+    return { order, products: sortProducts(clone(localProducts)) };
+  }
+
   const session = await mongoose.startSession();
   let order;
   try {
@@ -209,6 +329,8 @@ async function placeOrder({ customerName, mobile, area, address, deliveryDate, s
         subtotal,
         deliveryFee,
         grandTotal,
+        deliveryExpense: 0,
+        paymentMethod: 'Cash on Delivery',
         status: 'Confirmed',
         createdAt,
         createdAtSort: now
@@ -225,22 +347,61 @@ async function placeOrder({ customerName, mobile, area, address, deliveryDate, s
 async function getOrdersByMobile(mobile) {
   const cleanMobile = String(mobile || '').trim();
   if (!/^\d{10}$/.test(cleanMobile)) return [];
+  if (!mongoUriConfigured()) {
+    return localOrders
+      .filter(order => order.mobile === cleanMobile)
+      .sort((first, second) => String(second.createdAtSort).localeCompare(String(first.createdAtSort)))
+      .map(order => clone(order));
+  }
   return Order.find({ mobile: cleanMobile }).sort({ createdAtSort: -1 });
 }
 
 async function getAllOrders() {
+  if (!mongoUriConfigured()) {
+    return localOrders
+      .slice()
+      .sort((first, second) => String(second.createdAtSort).localeCompare(String(first.createdAtSort)))
+      .map(order => clone(order));
+  }
   return Order.find().sort({ createdAtSort: -1 });
 }
 
-async function updateOrderStatus(id, status) {
+async function updateOrder(id, fields) {
+  if (!mongoUriConfigured()) {
+    const order = localOrders.find(candidate => candidate.id === id);
+    if (!order) return null;
+
+    const nextStatus = fields.status || order.status;
+    if (nextStatus === 'Cancelled' && order.status !== 'Cancelled') {
+      for (const item of order.items) {
+        const product = localProducts.find(candidate => candidate.id === item.id);
+        if (product) product.stock += item.qty;
+      }
+      const bookingKey = `${order.deliveryDate}|${order.slotKey}`;
+      localSlotBookings[bookingKey] = Math.max(0, (localSlotBookings[bookingKey] || 0) - 1);
+    } else if (order.status === 'Cancelled' && nextStatus !== 'Cancelled') {
+      for (const item of order.items) {
+        const product = localProducts.find(candidate => candidate.id === item.id);
+        if (product) product.stock = Math.max(0, product.stock - item.qty);
+      }
+      const bookingKey = `${order.deliveryDate}|${order.slotKey}`;
+      localSlotBookings[bookingKey] = (localSlotBookings[bookingKey] || 0) + 1;
+    }
+
+    Object.assign(order, fields);
+    saveLocalData();
+    return clone(order);
+  }
+
   const session = await mongoose.startSession();
-  let found = false;
+  let updatedOrder = null;
   try {
     await session.withTransaction(async () => {
       const order = await Order.findById(id).session(session);
       if (!order) return;
 
-      if (status === 'Cancelled' && order.status !== 'Cancelled') {
+      const nextStatus = fields.status || order.status;
+      if (nextStatus === 'Cancelled' && order.status !== 'Cancelled') {
         for (const item of order.items) {
           await Product.updateOne({ _id: item.id }, { $inc: { stock: item.qty } }, { session });
         }
@@ -249,7 +410,7 @@ async function updateOrderStatus(id, status) {
           { $inc: { count: -1 } },
           { session }
         );
-      } else if (order.status === 'Cancelled' && status !== 'Cancelled') {
+      } else if (order.status === 'Cancelled' && nextStatus !== 'Cancelled') {
         for (const item of order.items) {
           const product = await Product.findById(item.id).session(session);
           if (product) {
@@ -264,17 +425,35 @@ async function updateOrderStatus(id, status) {
         );
       }
 
-      order.status = status;
+      Object.assign(order, fields);
       await order.save({ session });
-      found = true;
+      updatedOrder = order;
     });
   } finally {
     await session.endSession();
   }
-  return found;
+  return updatedOrder;
+}
+
+async function updateOrderStatus(id, status) {
+  return updateOrder(id, { status });
 }
 
 async function createProduct(fields) {
+  if (!mongoUriConfigured()) {
+    const product = {
+      ...fields,
+      id: fields.id,
+      active: true,
+      bestSeller: true,
+      todayOffer: true
+    };
+    delete product._id;
+    localProducts.push(product);
+    saveLocalData();
+    return clone(product);
+  }
+
   const { id, ...productFields } = fields;
   const product = await Product.create({
     ...productFields,
@@ -294,11 +473,25 @@ async function updateProduct(id, fields) {
     updates[field] = value;
   }
   if (!Object.keys(updates).length) return { empty: true, found: false };
+  if (!mongoUriConfigured()) {
+    const product = localProducts.find(candidate => candidate.id === id);
+    if (!product) return { empty: false, found: false };
+    Object.assign(product, updates);
+    saveLocalData();
+    return { empty: false, found: true };
+  }
   const result = await Product.updateOne({ _id: id }, { $set: updates });
   return { empty: false, found: result.matchedCount > 0 };
 }
 
 async function deleteProduct(id) {
+  if (!mongoUriConfigured()) {
+    const index = localProducts.findIndex(candidate => candidate.id === id);
+    if (index === -1) return false;
+    localProducts.splice(index, 1);
+    saveLocalData();
+    return true;
+  }
   const result = await Product.deleteOne({ _id: id });
   return result.deletedCount > 0;
 }
@@ -314,6 +507,14 @@ async function updateSlot(key, fields) {
     else updates[field] = value;
   }
   if (!Object.keys(updates).length) return false;
+  if (!mongoUriConfigured()) {
+    if (!localSlots[key]) return false;
+    Object.assign(localSlots[key], updates);
+    if (updates.enabled !== undefined) localSlots[key].enabled = Boolean(updates.enabled);
+    if (updates.capacity !== undefined) localSlots[key].capacity = Number(updates.capacity);
+    saveLocalData();
+    return true;
+  }
   const result = await Slot.updateOne({ _id: key }, { $set: updates });
   return result.matchedCount > 0;
 }
@@ -325,6 +526,7 @@ module.exports = {
   placeOrder,
   getOrdersByMobile,
   getAllOrders,
+  updateOrder,
   updateOrderStatus,
   createProduct,
   updateProduct,

@@ -28,7 +28,7 @@ function isAdminAuthenticated() {
       session &&
       session.email &&
       session.email.toLowerCase() === ADMIN_OWNER_AUTH.allowedEmail &&
-      session.accessToken
+      session.token
     );
   } catch (e) {
     return false;
@@ -39,7 +39,7 @@ function getAdminHeaders() {
   let token = '';
   try {
     const session = JSON.parse(sessionStorage.getItem(STORAGE_KEYS.ADMIN_AUTH) || 'null');
-    if (session && session.accessToken) token = session.accessToken;
+    if (session && session.token) token = session.token;
   } catch (e) {}
   return {
     'Content-Type': 'application/json',
@@ -48,7 +48,6 @@ function getAdminHeaders() {
 }
 
 async function adminApiRequest(endpoint, method, body = null) {
-  if (!BACKEND_CONFIG.USE_REMOTE_BACKEND) return { ok: true, offline: true, data: null };
   try {
     const options = { method, headers: getAdminHeaders() };
     if (body !== null) options.body = JSON.stringify(body);
@@ -100,7 +99,7 @@ async function handleAdminOwnerLogin(e) {
       body: JSON.stringify({ email: emailInput, password })
     });
     const data = await res.json();
-    if (!res.ok || !data.success || !data.accessToken) {
+    if (!res.ok || !data.success || !data.token) {
       errBox.textContent = data.message || 'Admin sign-in failed.';
       errBox.classList.remove('hidden');
       return;
@@ -108,7 +107,7 @@ async function handleAdminOwnerLogin(e) {
 
     sessionStorage.setItem(
       STORAGE_KEYS.ADMIN_AUTH,
-      JSON.stringify({ email: data.email || emailInput, accessToken: data.accessToken, loggedInAt: Date.now() })
+      JSON.stringify({ email: data.email || emailInput, token: data.token, loggedInAt: Date.now() })
     );
     passwordInput.value = '';
     showToast('Admin login successful.');
@@ -125,11 +124,7 @@ async function handleAdminOwnerLogin(e) {
 function logoutAdminOwner(customMessage = 'Admin logged out') {
   sessionStorage.removeItem(STORAGE_KEYS.ADMIN_AUTH);
   adminOrdersLoaded = false;
-  if (!BACKEND_CONFIG.USE_REMOTE_BACKEND) {
-    orders = loadJSON(STORAGE_KEYS.ORDERS, []);
-  } else {
-    orders = [];
-  }
+  orders = [];
   const passwordInput = document.getElementById('admin-login-password');
   const statusBox = document.getElementById('admin-login-status');
   const errBox = document.getElementById('admin-login-error');
@@ -175,7 +170,7 @@ function renderAdminView() {
     area.innerHTML = `
       <div class="glass-panel rounded-3xl p-5 overflow-x-auto">
         <table class="w-full text-left text-xs sm:text-sm tabular-nums">
-          <thead><tr class="border-b border-slate-200 text-slate-500 font-display uppercase text-xs"><th class="py-2 pr-3">ID</th><th class="py-2 pr-3">Customer</th><th class="py-2 pr-3">Slot</th><th class="py-2 pr-3">Total</th><th class="py-2">Status</th></tr></thead>
+          <thead><tr class="border-b border-slate-200 text-slate-500 font-display uppercase text-xs"><th class="py-2 pr-3">ID</th><th class="py-2 pr-3">Customer</th><th class="py-2 pr-3">Slot</th><th class="py-2 pr-3">Total</th><th class="py-2 pr-3">Delivery Expense</th><th class="py-2 pr-3">Delivery Notes</th><th class="py-2">Status</th></tr></thead>
           <tbody class="divide-y divide-slate-100">
             ${orders.length ? orders.map(o => `
               <tr>
@@ -183,13 +178,15 @@ function renderAdminView() {
                 <td class="py-3 pr-3">${escapeHTML(o.customerName)} (${escapeHTML(o.mobile)})</td>
                 <td class="py-3 pr-3">${escapeHTML(o.deliveryDate)} • ${escapeHTML(o.slotLabel)}</td>
                 <td class="py-3 pr-3 font-bold">₹${o.grandTotal}</td>
+                <td class="py-3 pr-3"><input type="number" min="0" step="0.01" value="${Number(o.deliveryExpense) || 0}" onchange="adminUpdateOrderDetails('${o.id}', 'deliveryExpense', this.value)" class="w-24 px-2 py-1 rounded-lg border border-slate-200" aria-label="Delivery expense for ${escapeHTML(o.id)}" /></td>
+                <td class="py-3 pr-3"><input type="text" maxlength="1000" value="${escapeHTML(o.deliveryNotes || '')}" onchange="adminUpdateOrderDetails('${o.id}', 'deliveryNotes', this.value)" class="w-40 px-2 py-1 rounded-lg border border-slate-200" aria-label="Delivery notes for ${escapeHTML(o.id)}" /></td>
                 <td class="py-3">
                   <select onchange="adminUpdateOrderStatus('${o.id}', this.value)" class="px-2 py-1 rounded-xl border border-slate-200 text-xs">
                     ${['Confirmed', 'Packed', 'Out for Delivery', 'Delivered', 'Cancelled'].map(st => `<option value="${st}" ${o.status === st ? 'selected' : ''}>${st}</option>`).join('')}
                   </select>
                 </td>
               </tr>
-            `).join('') : `<tr><td colspan="5" class="py-6 text-center text-slate-500">No orders yet.</td></tr>`}
+            `).join('') : `<tr><td colspan="7" class="py-6 text-center text-slate-500">No orders yet.</td></tr>`}
           </tbody>
         </table>
       </div>
@@ -282,7 +279,8 @@ function renderAdminView() {
     area.innerHTML = `
       <div class="grid grid-cols-1 md:grid-cols-2 gap-5 tabular-nums">
         ${['morning', 'evening'].map(key => {
-          const s = slotsConfig[key] || DEFAULT_SLOTS[key];
+          const s = slotsConfig[key];
+          if (!s) return `<div class="glass-card rounded-3xl p-6 text-sm text-slate-500">Slot settings are unavailable.</div>`;
           return `
             <div class="glass-card rounded-3xl p-6 space-y-3">
               <div class="flex items-center justify-between">
@@ -306,30 +304,30 @@ function renderAdminView() {
 }
 
 async function adminUpdateOrderStatus(orderId, nextStatus) {
-  if (!isAdminAuthenticated()) return showToast('Owner Gmail and admin password login required!', 'warn');
-  const order = orders.find(o => o.id === orderId);
-  if (!order) return;
+  await updateOrderRecord(orderId, { status: nextStatus });
+}
 
-  const apiRes = await adminApiRequest(`/admin/orders/${encodeURIComponent(orderId)}/status`, 'PATCH', { status: nextStatus });
+async function adminUpdateOrderDetails(orderId, field, value) {
+  if (!['deliveryExpense', 'deliveryNotes'].includes(field)) return;
+  const parsedValue = field === 'deliveryExpense' ? Number(value) : String(value).trim();
+  if (field === 'deliveryExpense' && (!Number.isFinite(parsedValue) || parsedValue < 0)) {
+    showToast('Delivery expense must be a non-negative number.', 'warn');
+    return renderAdminView();
+  }
+  await updateOrderRecord(orderId, { [field]: parsedValue });
+}
+
+async function updateOrderRecord(orderId, updates) {
+  if (!isAdminAuthenticated()) return showToast('Owner Gmail and admin password login required!', 'warn');
+  if (!orders.some(o => o.id === orderId)) return;
+
+  const apiRes = await adminApiRequest(`/orders/${encodeURIComponent(orderId)}`, 'PUT', updates);
   if (!apiRes.ok) return;
 
-  if (nextStatus === 'Cancelled' && order.status !== 'Cancelled') {
-    order.items.forEach(it => {
-      const p = products.find(prod => prod.id === it.id);
-      if (p) p.stock += it.qty;
-    });
-    saveState(STORAGE_KEYS.PRODUCTS, products);
-  } else if (order.status === 'Cancelled' && nextStatus !== 'Cancelled') {
-    order.items.forEach(it => {
-      const p = products.find(prod => prod.id === it.id);
-      if (p) p.stock = Math.max(0, p.stock - it.qty);
-    });
-    saveState(STORAGE_KEYS.PRODUCTS, products);
+  if (apiRes.data.order) {
+    orders = orders.map(existing => existing.id === orderId ? apiRes.data.order : existing);
   }
-  order.status = nextStatus;
-  saveState(STORAGE_KEYS.ORDERS, orders);
-  if (BACKEND_CONFIG.USE_REMOTE_BACKEND) await syncWithBackend(true);
-  else refreshAllUI();
+  await syncWithBackend(true);
   showToast(`Order ${orderId} updated`);
 }
 
@@ -356,11 +354,7 @@ async function updateProductField(productId, field, value) {
   const apiRes = await adminApiRequest(`/admin/products/${encodeURIComponent(productId)}`, 'PATCH', { [field]: sanitized });
   if (!apiRes.ok) return;
 
-  p[field] = sanitized;
-  saveState(STORAGE_KEYS.PRODUCTS, products);
-  reconcileCartAndWishlistWithProducts();
-  if (BACKEND_CONFIG.USE_REMOTE_BACKEND) await syncWithBackend(true);
-  else refreshAllUI();
+  await syncWithBackend(true);
   showToast(`Updated ${p.name}`);
 }
 
@@ -471,27 +465,7 @@ async function adminAddProduct(e) {
   });
   if (!apiRes.ok) return;
 
-  const newProd = apiRes.data?.product || {
-    id: 'p-' + Date.now(),
-    name,
-    category,
-    unit,
-    originalPrice: Math.round(originalPrice),
-    discount: 15,
-    rating: 4.8,
-    reviews: 10,
-    stock: Math.round(stock),
-    active: true,
-    bestSeller: true,
-    todayOffer: true,
-    description: defaultDesc,
-    image: customImg
-  };
-
-  products.unshift(newProd);
-  saveState(STORAGE_KEYS.PRODUCTS, products);
-  if (BACKEND_CONFIG.USE_REMOTE_BACKEND) await syncWithBackend(true);
-  else refreshAllUI();
+  await syncWithBackend(true);
   showToast(`${name} added!`);
 }
 
@@ -509,17 +483,15 @@ async function deleteAdminProduct(productId) {
   cart = cart.filter(c => c.productId !== productId);
   wishlist = wishlist.filter(id => id !== productId);
   pendingDeleteProductId = null;
-  saveState(STORAGE_KEYS.PRODUCTS, products);
   saveState(STORAGE_KEYS.CART, cart);
   saveState(STORAGE_KEYS.WISHLIST, wishlist);
-  if (BACKEND_CONFIG.USE_REMOTE_BACKEND) await syncWithBackend(true);
-  else refreshAllUI();
+  await syncWithBackend(true);
   showToast('Product deleted');
 }
 
 async function updateSlotConfig(slotKey, field, val) {
   if (!isAdminAuthenticated()) return showToast('Owner Gmail and admin password login required!', 'warn');
-  if (!slotsConfig[slotKey]) slotsConfig[slotKey] = { ...DEFAULT_SLOTS[slotKey] };
+  if (!slotsConfig[slotKey]) return showToast('Slot settings are unavailable. Please refresh and try again.', 'warn');
 
   let sanitized = val;
   if (field === 'capacity') {
@@ -530,9 +502,6 @@ async function updateSlotConfig(slotKey, field, val) {
   const apiRes = await adminApiRequest(`/admin/slots/${encodeURIComponent(slotKey)}`, 'PATCH', { [field]: sanitized });
   if (!apiRes.ok) return;
 
-  slotsConfig[slotKey][field] = sanitized;
-  saveState(STORAGE_KEYS.SLOTS, slotsConfig);
-  if (BACKEND_CONFIG.USE_REMOTE_BACKEND) await syncWithBackend(true);
-  else refreshAllUI();
+  await syncWithBackend(true);
   showToast('Slot updated');
 }

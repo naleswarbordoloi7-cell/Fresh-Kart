@@ -75,13 +75,11 @@ function renderCheckoutSlotCards() {
   const dateVal = document.getElementById('co-date')?.value || getTodayISTDateString();
 
   const slotStates = ['morning', 'evening'].map(key => {
-    const s = slotsConfig[key] || DEFAULT_SLOTS[key];
+    const s = slotsConfig[key];
     const bookingKey = `${dateVal}|${key}`;
-    const bookedCount = BACKEND_CONFIG.USE_REMOTE_BACKEND
-      ? Number(slotBookings[bookingKey] || 0)
-      : orders.filter(o => o.deliveryDate === dateVal && o.slotKey === key && o.status !== 'Cancelled').length;
-    const remainingCap = Math.max(0, s.capacity - bookedCount);
-    const disabled = !s.enabled || remainingCap === 0;
+    const bookedCount = Number(slotBookings[bookingKey] || 0);
+    const remainingCap = s ? Math.max(0, s.capacity - bookedCount) : 0;
+    const disabled = !s || !s.enabled || remainingCap === 0;
     return { key, s, remainingCap, disabled };
   });
 
@@ -92,19 +90,21 @@ function renderCheckoutSlotCards() {
 
   grid.innerHTML = slotStates.map(({ key, s, remainingCap, disabled }) => {
     const isSelected = !disabled && selectedSlotKey === key;
-    const statusText = !s.enabled
-      ? 'Disabled by Admin'
-      : remainingCap === 0
-        ? 'Slot Full'
-        : `${remainingCap} slots left`;
+    const statusText = !s
+      ? 'Unavailable'
+      : !s.enabled
+        ? 'Disabled by Admin'
+        : remainingCap === 0
+          ? 'Slot Full'
+          : `${remainingCap} slots left`;
 
     return `
       <div onclick="${disabled ? '' : `selectDeliverySlot('${key}')`}" class="p-3.5 rounded-2xl border-2 transition ${disabled ? 'bg-slate-100 border-slate-200 opacity-60 cursor-not-allowed' : isSelected ? 'bg-[#EAF7ED] border-[#146B32] cursor-pointer shadow-sm' : 'bg-white border-slate-200 hover:border-emerald-300 cursor-pointer'}">
         <div class="flex items-center justify-between">
-          <span class="font-display font-bold text-xs sm:text-sm text-[#0B4523]">${s.label}</span>
+          <span class="font-display font-bold text-xs sm:text-sm text-[#0B4523]">${s ? escapeHTML(s.label) : 'Delivery slot'}</span>
           <span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${disabled ? 'bg-slate-200 text-slate-600' : 'bg-white text-[#146B32]'} tabular-nums">${statusText}</span>
         </div>
-        <div class="text-xs font-semibold text-slate-700 mt-1 tabular-nums">${s.time}</div>
+        <div class="text-xs font-semibold text-slate-700 mt-1 tabular-nums">${s ? escapeHTML(s.time) : ''}</div>
       </div>
     `;
   }).join('');
@@ -156,11 +156,10 @@ async function submitCheckoutOrder(e) {
     return showToast('All delivery slots are closed or full for this date. Please select another date.', 'warn');
   }
 
-  const slot = slotsConfig[selectedSlotKey] || DEFAULT_SLOTS[selectedSlotKey];
+  const slot = slotsConfig[selectedSlotKey];
+  if (!slot) return showToast('Delivery slot settings are unavailable. Please retry.', 'warn');
   const bookingKey = `${deliveryDate}|${selectedSlotKey}`;
-  const bookedCount = BACKEND_CONFIG.USE_REMOTE_BACKEND
-    ? Number(slotBookings[bookingKey] || 0)
-    : orders.filter(o => o.deliveryDate === deliveryDate && o.slotKey === selectedSlotKey && o.status !== 'Cancelled').length;
+  const bookedCount = Number(slotBookings[bookingKey] || 0);
   if (!slot.enabled || bookedCount >= slot.capacity) {
     return showToast('Selected delivery slot is disabled or full. Please pick another slot or date.', 'warn');
   }
@@ -183,69 +182,36 @@ async function submitCheckoutOrder(e) {
 
   let newOrder = null;
 
-  if (BACKEND_CONFIG.USE_REMOTE_BACKEND) {
-    try {
-      const res = await fetch(`${BACKEND_CONFIG.API_BASE_URL}/orders`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          customerName: name,
-          mobile,
-          area,
-          address,
-          deliveryDate,
-          slotKey: slot.key,
-          items: detailedItems.map(i => ({ id: i.id, qty: i.qty }))
-        })
-      });
-      const data = await res.json();
-      if (!res.ok || !data.success) {
-        if (submitBtn) submitBtn.disabled = false;
-        return showToast(data.message || 'Order failed. Please try again.', 'warn');
-      }
-      newOrder = data.order;
-      if (Array.isArray(data.products)) {
-        products = data.products;
-        saveState(STORAGE_KEYS.PRODUCTS, products);
-      }
-      slotBookings[bookingKey] = bookedCount + 1;
-    } catch (err) {
-      if (submitBtn) submitBtn.disabled = false;
-      return showToast('Server se connect nahi ho paya. Please dubara try karein.', 'warn');
-    }
-  }
-
-  if (!newOrder) {
-    // Local fallback when backend is disabled or offline
-    detailedItems.forEach(item => {
-      const p = products.find(prod => prod.id === item.id);
-      if (p) p.stock = Math.max(0, p.stock - item.qty);
+  try {
+    const res = await fetch(`${BACKEND_CONFIG.API_BASE_URL}/orders`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        customerName: name,
+        mobile,
+        area,
+        address,
+        deliveryDate,
+        slotKey: slot.key,
+        items: detailedItems.map(i => ({ id: i.id, qty: i.qty }))
+      })
     });
-    saveState(STORAGE_KEYS.PRODUCTS, products);
-
-    const orderId = 'FK-' + String(Math.floor(100000 + Math.random() * 900000));
-    newOrder = {
-      id: orderId,
-      customerName: name,
-      mobile,
-      area,
-      address,
-      deliveryDate,
-      slotKey: slot.key,
-      slotLabel: `${slot.label} (${slot.time})`,
-      items: detailedItems.map(i => ({ id: i.id, name: i.name, unit: i.unit, qty: i.qty, price: i.unitPrice })),
-      subtotal,
-      deliveryFee,
-      grandTotal,
-      status: 'Confirmed',
-      createdAt: new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })
-    };
+    const data = await res.json();
+    if (!res.ok || !data.success || !data.order) {
+      if (submitBtn) submitBtn.disabled = false;
+      return showToast(data.message || 'Order failed. Please try again.', 'warn');
+    }
+    newOrder = data.order;
+    if (Array.isArray(data.products)) products = data.products;
+    slotBookings[bookingKey] = bookedCount + 1;
+  } catch (err) {
+    if (submitBtn) submitBtn.disabled = false;
+    return showToast('Server se connect nahi ho paya. Please dubara try karein.', 'warn');
   }
 
   if (submitBtn) submitBtn.disabled = false;
 
   orders.unshift(newOrder);
-  saveState(STORAGE_KEYS.ORDERS, orders);
 
   userProfile = { name, mobile, address, location: area };
   saveState(STORAGE_KEYS.USER, userProfile);
@@ -293,23 +259,19 @@ async function renderOrdersView() {
     return;
   }
 
-  let filtered = [];
-  if (BACKEND_CONFIG.USE_REMOTE_BACKEND) {
-    try {
-      const res = await fetch(`${BACKEND_CONFIG.API_BASE_URL}/orders?mobile=${encodeURIComponent(mobileQuery)}&_t=${Date.now()}`, {
-        cache: 'no-store'
-      });
-      const data = await res.json();
-      if (res.ok && data.success) {
-        filtered = Array.isArray(data.orders) ? data.orders : [];
-      } else {
-        filtered = orders.filter(o => o.mobile === mobileQuery);
-      }
-    } catch (err) {
-      filtered = orders.filter(o => o.mobile === mobileQuery);
+  let filtered;
+  try {
+    const res = await fetch(`${BACKEND_CONFIG.API_BASE_URL}/orders?mobile=${encodeURIComponent(mobileQuery)}&_t=${Date.now()}`, {
+      cache: 'no-store'
+    });
+    const data = await res.json();
+    if (!res.ok || !data.success) {
+      throw new Error(data.message || 'Could not load orders.');
     }
-  } else {
-    filtered = orders.filter(o => o.mobile === mobileQuery);
+    filtered = Array.isArray(data.orders) ? data.orders : [];
+  } catch (err) {
+    container.innerHTML = `<div class="glass-panel rounded-3xl p-8 text-center text-rose-600 text-sm">Orders are temporarily unavailable. Please retry.</div>`;
+    return;
   }
 
   if (filtered.length === 0) {

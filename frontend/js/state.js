@@ -30,11 +30,6 @@ function loadJSON(key, fallback) {
 }
 
 function saveState(key, val) {
-  if (
-    BACKEND_CONFIG.USE_REMOTE_BACKEND &&
-    [STORAGE_KEYS.PRODUCTS, STORAGE_KEYS.SLOTS, STORAGE_KEYS.ORDERS].includes(key)
-  ) return;
-
   try {
     localStorage.setItem(key, JSON.stringify(val));
   } catch (e) {
@@ -112,7 +107,7 @@ async function syncWithBackend(silent = true) {
       throw new Error(data.message || 'Bootstrap sync failed');
     }
     products = Array.isArray(data.products) ? data.products : [];
-    slotsConfig = data.slots && Object.keys(data.slots).length ? data.slots : { ...DEFAULT_SLOTS };
+    slotsConfig = data.slots && Object.keys(data.slots).length ? data.slots : {};
     slotBookings = data.slotBookings && typeof data.slotBookings === 'object' ? data.slotBookings : {};
     if (typeof isAdminAuthenticated === 'function' && isAdminAuthenticated() && typeof loadAdminOrders === 'function') {
       await loadAdminOrders(true);
@@ -137,32 +132,22 @@ function isUserEditingForm() {
 }
 
 async function loadState() {
-  if (BACKEND_CONFIG.USE_REMOTE_BACKEND) {
-    try {
-      const res = await fetch(`${BACKEND_CONFIG.API_BASE_URL}/bootstrap?_t=${Date.now()}`, {
-        cache: 'no-store'
-      });
-      const data = await res.json();
-      if (data.success) {
-        products = Array.isArray(data.products) ? data.products : [];
-        slotsConfig = data.slots && Object.keys(data.slots).length ? data.slots : { ...DEFAULT_SLOTS };
-        slotBookings = data.slotBookings && typeof data.slotBookings === 'object' ? data.slotBookings : {};
-      } else {
-        throw new Error(data.message || 'Bootstrap failed');
-      }
-    } catch (err) {
-      console.warn('Backend offline; product and slot data will not use stale local copies:', err);
-      products = [];
-      slotsConfig = {};
-      orders = [];
+  try {
+    const res = await fetch(`${BACKEND_CONFIG.API_BASE_URL}/bootstrap?_t=${Date.now()}`, {
+      cache: 'no-store'
+    });
+    const data = await res.json();
+    if (!res.ok || !data.success) {
+      throw new Error(data.message || 'Bootstrap failed');
     }
-  } else {
-    products = loadJSON(STORAGE_KEYS.PRODUCTS, DEFAULT_PRODUCTS);
-    if (!Array.isArray(products) || products.length === 0) {
-      products = [...DEFAULT_PRODUCTS];
-    }
-    slotsConfig = loadJSON(STORAGE_KEYS.SLOTS, DEFAULT_SLOTS);
-    orders = loadJSON(STORAGE_KEYS.ORDERS, []);
+    products = Array.isArray(data.products) ? data.products : [];
+    slotsConfig = data.slots && Object.keys(data.slots).length ? data.slots : {};
+    slotBookings = data.slotBookings && typeof data.slotBookings === 'object' ? data.slotBookings : {};
+  } catch (err) {
+    console.warn('Backend offline; live product and slot data could not be loaded:', err);
+    products = [];
+    slotsConfig = {};
+    orders = [];
   }
 
   cart = loadJSON(STORAGE_KEYS.CART, []);

@@ -4,10 +4,11 @@
   "private": true,
   "description": "Fresh Kart - Fresh & Healthy Groceries Online | Ranchi",
   "scripts": {
-    "dev": "node server.js",
-    "start": "node server.js"
+    "dev": "node backend/server.js",
+    "start": "node backend/server.js",
+    "test": "node --test"
   },
-  "main": "server.js",
+  "main": "backend/server.js",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/naleswarbordoloi7-cell/Fresh-Kart.git"

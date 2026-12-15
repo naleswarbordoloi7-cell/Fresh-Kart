@@ -1,5 +1,4 @@
-# Fresh-Kart 
-when any problem occurs 
+# Fresh Kart
 
 ## Vercel Deployment
 
@@ -7,15 +6,29 @@ when any problem occurs
 2. Leave Framework Preset on "Other".
 3. Set Root Directory to the repository root (`.` or leave it blank); it must be a directory, not `index.html`.
 4. Leave Build Command blank. The static output directory is the repository root (`.`), configured in `vercel.json`.
-5. Deploy. Vercel serves `index.html` and proxies `/api/*` to the Render backend through `vercel.json`.
+5. Deploy. Vercel serves `frontend/index.html` and proxies `/api/*` to the Render backend through `vercel.json`.
 
 No frontend environment variables are required. The backend API URL is configured by the rewrite in `vercel.json`.
 
-## Backend Environment
+## Render Environment
 
-Set `MONGO_URI`, `ADMIN_PASSWORD`, and `ADMIN_SESSION_SECRET` in the backend host's environment (for example, Render). `MONGO_URI` should be the MongoDB Atlas driver URI for the `freshkart` database; URL-encode any special characters in the database password. Use a unique admin password with at least 10 characters (16+ is recommended). Generate the separate session secret with `node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"`. Configure Atlas Network Access to allow the backend host's outbound IP addresses.
+Configure these variables on the Render backend service (not in Vercel):
 
-The HTTP server remains available while Atlas is unreachable; `/api/health` reports the database state, and data APIs return `503` until MongoDB is ready. The backend retries an initial connection failure and uses MongoDB as the source of truth for products and delivery slots; clients do not display cached product or slot data when the backend is offline. Product and slot documents accept additional JSON fields while their core fields and order calculations remain validated by the application.
+- `MONGO_URI`: MongoDB Atlas driver URI for the `freshkart` database. URL-encode special characters in the database password and configure Atlas Network Access for the Render service.
+- `ADMIN_PASSWORD`: unique owner password, at least 10 characters (16+ recommended). There is deliberately no built-in default password in production.
+- `ADMIN_SESSION_SECRET`: generate a random secret with `node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"`. It must be at least 32 bytes; changing it invalidates existing admin sessions.
+- `GOOGLE_SHEET_WEBHOOK_URL`: optional private Google Apps Script web-app deployment URL. Leave empty to disable Sheets sync.
 
-Admin password login does not require MongoDB, but all admin data changes still require the database. Login sessions are signed and expire after eight hours. Keep both admin secrets out of Git; rotating `ADMIN_SESSION_SECRET` invalidates existing sessions. Admin users must sign in again after this password-login update.
+The API disables caching on all `/api` responses. MongoDB is the source of truth for products, stock, orders, and delivery slots; the frontend does not persist these records in local storage. If Atlas is unavailable, the health endpoint reports the disconnected state and database operations return `503` instead of displaying stale data. Mongoose reconnects after transient disconnects; fatal process errors are logged and the process exits for Render to restart.
+
+Admin login accepts the owner email (case-insensitive) and `ADMIN_PASSWORD`. It returns a signed token that expires after eight hours. Login and protected data operations require the Render environment variables to be configured; do not use a hard-coded password fallback.
+
+## Google Sheets order sync
+
+1. Open a Google Sheet and select **Extensions → Apps Script**.
+2. Paste the contents of [`GoogleAppsScript/Code.gs`](GoogleAppsScript/Code.gs) and save.
+3. In Apps Script, choose **Deploy → New deployment → Web app**, execute as your account, and allow access to anyone. Keep the resulting URL private; it grants write access to this sheet.
+4. Set that deployment URL as `GOOGLE_SHEET_WEBHOOK_URL` on Render and redeploy.
+
+New orders and admin order/status updates are posted asynchronously. A webhook timeout or error is logged and does not undo or fail the MongoDB order operation. The script upserts by order ID in the `Orders` tab and maintains a formula-driven `Monthly Summary`. Revenue and delivery/operational expenses include delivered orders only; net profit is revenue minus those expenses.
 
