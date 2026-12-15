@@ -21,6 +21,7 @@
   },
   "homepage": "https://github.com/naleswarbordoloi7-cell/Fresh-Kart#readme",
   "dependencies": {
+    "@supabase/server": "^1.10.0",
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.120.0",
     "better-sqlite3": "^13.2.0",
