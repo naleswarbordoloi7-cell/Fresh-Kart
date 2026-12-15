@@ -4,8 +4,8 @@ const BACKEND_CONFIG = {
 };
 
 const COMPANY_INFO = {
-  phoneDisplay: '+91 62014 65908',
-  whatsappDigits: '916201465908',
+  phoneDisplay: '+91 75478 13135',
+  whatsappDigits: '917547813135',
   email: 'Freshkartranchi@gmail.com'
 };
 

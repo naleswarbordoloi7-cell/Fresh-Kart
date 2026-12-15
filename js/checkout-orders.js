@@ -271,8 +271,9 @@ async function submitCheckoutOrder(e) {
     `Delivery: ${newOrder.deliveryFee === 0 ? 'FREE' : '₹' + newOrder.deliveryFee}\n` +
     `*Total Payable (COD): ₹${newOrder.grandTotal}*`;
 
-  const waUrl = `https://wa.me/${COMPANY_INFO.whatsappDigits}?text=${encodeURIComponent(waText)}`;
-  window.open(waUrl, '_blank', 'noopener');
+  const whatsappDigits = String(COMPANY_INFO.whatsappDigits).replace(/\D/g, '');
+  const waUrl = `https://wa.me/${whatsappDigits}?text=${encodeURIComponent(waText)}`;
+  window.location.assign(waUrl);
 
   const ordersInput = document.getElementById('orders-mobile-input');
   if (ordersInput) ordersInput.value = mobile;
