@@ -1,6 +1,6 @@
 function addToCart(productId) {
   if (!checkLocationServiceability(userProfile.location).available) {
-    return showToast('Delivery Unavailable at selected location. Choose a valid Ranchi PIN code.', 'warn');
+    return showToast('Delivery Unavailable at selected location. Choose a valid serviceable area.', 'warn');
   }
   const p = products.find(prod => prod.id === productId);
   if (!p) return;
@@ -77,9 +77,19 @@ function getCartTotals() {
     subtotal += lineTotal;
     detailedItems.push({ ...p, qty: item.qty, unitPrice, lineTotal });
   });
-  const deliveryFee = subtotal === 0 ? 0 : subtotal >= 200 ? 0 : 25;
+  const pricing = getDeliveryPricing();
+  const deliveryFee = subtotal === 0 ? 0 : subtotal >= pricing.freeDeliveryThreshold ? 0 : pricing.deliveryFee;
   const grandTotal = subtotal + deliveryFee;
-  return { subtotal, deliveryFee, grandTotal, detailedItems };
+  return {
+    subtotal,
+    deliveryFee,
+    grandTotal,
+    detailedItems,
+    minOrderAmount: pricing.minOrderAmount,
+    freeDeliveryThreshold: pricing.freeDeliveryThreshold,
+    standardDeliveryFee: pricing.deliveryFee,
+    pricingReady: pricing.ready
+  };
 }
 
 function renderCartDrawer() {
@@ -88,20 +98,31 @@ function renderCartDrawer() {
   const footer = document.getElementById('cart-footer');
   if (!banner || !container || !footer) return;
 
-  const { subtotal, deliveryFee, grandTotal, detailedItems } = getCartTotals();
+  const {
+    subtotal,
+    deliveryFee,
+    grandTotal,
+    detailedItems,
+    minOrderAmount,
+    freeDeliveryThreshold,
+    standardDeliveryFee,
+    pricingReady
+  } = getCartTotals();
 
-  if (subtotal > 0 && subtotal < 100) {
-    const minRem = 100 - subtotal;
-    banner.innerHTML = `⚠️ Minimum order for delivery is <strong class="tabular-nums">₹100</strong>. Add <strong class="tabular-nums">₹${minRem}</strong> more to proceed.`;
-  } else if (subtotal >= 200) {
-    banner.innerHTML = `🎉 Yay! You unlocked <strong>FREE Delivery</strong> in Ranchi!`;
+  if (!pricingReady) {
+    banner.innerHTML = `Loading delivery terms...`;
+  } else if (subtotal > 0 && subtotal < minOrderAmount) {
+    const minRem = minOrderAmount - subtotal;
+    banner.innerHTML = `⚠️ Minimum order for delivery is <strong class="tabular-nums">₹${minOrderAmount}</strong>. Add <strong class="tabular-nums">₹${minRem}</strong> more to proceed.`;
+  } else if (subtotal >= freeDeliveryThreshold) {
+    banner.innerHTML = `🎉 Yay! You unlocked <strong>FREE Delivery</strong>!`;
   } else {
-    const rem = Math.max(0, 200 - subtotal);
-    banner.innerHTML = `Add <strong class="tabular-nums">₹${rem}</strong> more for <strong>FREE Delivery</strong> (₹25 fee below ₹200)`;
+    const rem = Math.max(0, freeDeliveryThreshold - subtotal);
+    banner.innerHTML = `Add <strong class="tabular-nums">₹${rem}</strong> more for <strong>FREE Delivery</strong> (₹${standardDeliveryFee} fee below ₹${freeDeliveryThreshold})`;
   }
 
   if (detailedItems.length === 0) {
-    container.innerHTML = `<div class="text-center py-12 text-slate-500 text-sm">Your cart is empty. Add fresh fruits &amp; vegetables!</div>`;
+    container.innerHTML = `<div class="text-center py-12 text-slate-500 text-sm">Your cart is empty. Add fresh items from the store!</div>`;
     footer.innerHTML = `<button onclick="toggleCartDrawer(false); switchView('shop');" class="w-full btn-3d-green py-3 rounded-2xl font-bold text-sm">Browse Groceries</button>`;
     return;
   }
@@ -127,9 +148,13 @@ function renderCartDrawer() {
       <div class="flex justify-between text-slate-600"><span>Delivery</span><span>${deliveryFee === 0 ? 'FREE' : '₹' + deliveryFee}</span></div>
       <div class="flex justify-between font-display font-extrabold text-base text-[#0B4523] pt-1 border-t border-slate-200"><span>Total</span><span>₹${grandTotal}</span></div>
     </div>
-    ${subtotal < 100 ? `
+    ${!pricingReady ? `
+      <button disabled class="w-full py-3.5 rounded-2xl bg-slate-200 text-slate-600 font-display font-bold text-xs sm:text-sm cursor-not-allowed">
+        Connecting to store...
+      </button>
+    ` : subtotal < minOrderAmount ? `
       <button disabled class="w-full py-3.5 rounded-2xl bg-slate-200 text-slate-600 font-display font-bold text-xs sm:text-sm cursor-not-allowed tabular-nums">
-        Minimum Order ₹100 Required (Add ₹${100 - subtotal} more)
+        Minimum Order ₹${minOrderAmount} Required (Add ₹${minOrderAmount - subtotal} more)
       </button>
     ` : `
       <button onclick="toggleCartDrawer(false); openCheckoutModal();" class="w-full btn-3d-orange py-3.5 rounded-2xl font-bold text-sm flex items-center justify-center gap-2">

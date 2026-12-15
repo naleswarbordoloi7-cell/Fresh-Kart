@@ -45,9 +45,18 @@ function openProfileModal() {
 }
 function closeProfileModal() { document.getElementById('profile-modal').classList.add('hidden'); }
 function saveUserProfile() {
-  userProfile.name = document.getElementById('prof-name').value.trim();
-  userProfile.mobile = document.getElementById('prof-mobile').value.trim();
-  userProfile.address = document.getElementById('prof-address').value.trim();
+  const name = (document.getElementById('prof-name')?.value || '').trim();
+  const mobile = (document.getElementById('prof-mobile')?.value || '').trim();
+  const address = (document.getElementById('prof-address')?.value || '').trim();
+
+  if (mobile && !/^\d{10}$/.test(mobile)) {
+    showToast('Please enter a valid 10-digit mobile number', 'warn');
+    return;
+  }
+
+  userProfile.name = name;
+  userProfile.mobile = mobile;
+  userProfile.address = address;
   saveState(STORAGE_KEYS.USER, userProfile);
   closeProfileModal();
   refreshAllUI();

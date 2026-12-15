@@ -2,36 +2,49 @@ const PORT = Number(process.env.PORT) || 5000;
 const HOST = process.env.HOST || '0.0.0.0';
 
 const ADMIN_CONFIG = {
-  allowedEmail: 'freshkartranchi@gmail.com'
+  allowedEmail: (process.env.ADMIN_EMAIL || 'freshkartranchi@gmail.com').trim().toLowerCase()
 };
 
-const DEFAULT_PRODUCTS = [
-  { id: 'p-1', name: 'Apple', category: 'Fruits', unit: '1 kg', originalPrice: 180, discount: 22, rating: 4.9, reviews: 142, stock: 45, active: 1, bestSeller: 1, todayOffer: 1, description: 'Crisp, sweet farm-fresh apples handpicked for daily family nutrition.', image: 'https://images.unsplash.com/photo-1560806887-1e4cd0b6cbd6?auto=format&fit=crop&w=900&q=92' },
-  { id: 'p-2', name: 'Banana', category: 'Fruits', unit: '1 dozen', originalPrice: 60, discount: 17, rating: 4.8, reviews: 98, stock: 60, active: 1, bestSeller: 1, todayOffer: 0, description: 'Naturally ripened sweet bananas packed with energy and potassium.', image: 'https://images.unsplash.com/photo-1571771894821-ce9b6c11b08e?auto=format&fit=crop&w=900&q=92' },
-  { id: 'p-3', name: 'Orange', category: 'Fruits', unit: '1 kg', originalPrice: 110, discount: 20, rating: 4.7, reviews: 84, stock: 40, active: 1, bestSeller: 1, todayOffer: 1, description: 'Juicy vitamin-C rich oranges freshly sorted for sweetness.', image: 'https://images.unsplash.com/photo-1582979512210-99b6a53386f9?auto=format&fit=crop&w=900&q=92' },
-  { id: 'p-4', name: 'Grapes', category: 'Seasonal Fruits', unit: '500 g', originalPrice: 90, discount: 18, rating: 4.8, reviews: 76, stock: 35, active: 1, bestSeller: 1, todayOffer: 1, description: 'Seedless sweet green grapes washed and packed hygienically.', image: 'https://images.unsplash.com/photo-1537640538966-79f369143f8f?auto=format&fit=crop&w=900&q=92' },
-  { id: 'p-5', name: 'Mango', category: 'Seasonal Fruits', unit: '1 kg', originalPrice: 160, discount: 25, rating: 4.9, reviews: 165, stock: 30, active: 1, bestSeller: 1, todayOffer: 1, description: 'Aromatic, rich and sweet seasonal mangoes straight from orchards.', image: 'https://images.unsplash.com/photo-1553279768-865429fa0078?auto=format&fit=crop&w=900&q=92' },
-  { id: 'p-6', name: 'Watermelon', category: 'Seasonal Fruits', unit: '1 pc (2.5 kg)', originalPrice: 85, discount: 15, rating: 4.6, reviews: 54, stock: 28, active: 1, bestSeller: 0, todayOffer: 0, description: 'Refreshing red juicy watermelon ideal for hydration.', image: 'https://images.unsplash.com/photo-1587049352846-4a222e784d38?auto=format&fit=crop&w=900&q=92' },
-  { id: 'p-7', name: 'Tomato', category: 'Vegetables', unit: '1 kg', originalPrice: 45, discount: 20, rating: 4.8, reviews: 190, stock: 80, active: 1, bestSeller: 1, todayOffer: 1, description: 'Firm, ripe red tomatoes harvested fresh every morning.', image: 'https://images.unsplash.com/photo-1592924357228-91a4daadcfea?auto=format&fit=crop&w=900&q=92' },
-  { id: 'p-8', name: 'Potato', category: 'Vegetables', unit: '1 kg', originalPrice: 36, discount: 14, rating: 4.7, reviews: 210, stock: 120, active: 1, bestSeller: 1, todayOffer: 0, description: 'Clean, thin-skinned everyday potatoes for all Indian dishes.', image: 'https://images.unsplash.com/photo-1518977676601-b53f82aba655?auto=format&fit=crop&w=900&q=92' },
-  { id: 'p-9', name: 'Onion', category: 'Vegetables', unit: '1 kg', originalPrice: 44, discount: 16, rating: 4.8, reviews: 175, stock: 100, active: 1, bestSeller: 1, todayOffer: 1, description: 'Crisp, flavorful red onions sorted and graded.', image: 'https://images.unsplash.com/photo-1618512496248-a07fe83aa8cb?auto=format&fit=crop&w=900&q=92' },
-  { id: 'p-10', name: 'Carrot', category: 'Vegetables', unit: '500 g', originalPrice: 40, discount: 15, rating: 4.7, reviews: 69, stock: 50, active: 1, bestSeller: 0, todayOffer: 0, description: 'Crunchy sweet carrots rich in beta-carotene and fiber.', image: 'https://images.unsplash.com/photo-1598170845058-32b9d6a5da37?auto=format&fit=crop&w=900&q=92' },
-  { id: 'p-11', name: 'Cauliflower', category: 'Vegetables', unit: '1 pc', originalPrice: 48, discount: 18, rating: 4.6, reviews: 62, stock: 35, active: 1, bestSeller: 0, todayOffer: 1, description: 'Fresh white compact cauliflower florets free from blemishes.', image: 'https://images.unsplash.com/photo-1568584711075-3d021a7c3ca3?auto=format&fit=crop&w=900&q=92' },
-  { id: 'p-12', name: 'Cucumber', category: 'Vegetables', unit: '500 g', originalPrice: 30, discount: 10, rating: 4.7, reviews: 58, stock: 55, active: 1, bestSeller: 0, todayOffer: 0, description: 'Cool, crunchy green cucumbers perfect for salads.', image: 'https://images.unsplash.com/photo-1449300079323-02e209d9d3a6?auto=format&fit=crop&w=900&q=92' },
-  { id: 'p-13', name: 'Broccoli', category: 'Organic Products', unit: '500 g', originalPrice: 95, discount: 21, rating: 4.9, reviews: 73, stock: 25, active: 1, bestSeller: 0, todayOffer: 1, description: 'Pesticide-free organic green broccoli crowns.', image: 'https://images.unsplash.com/photo-1459411621453-7b03977f4bfc?auto=format&fit=crop&w=900&q=92' },
-  { id: 'p-14', name: 'Spinach', category: 'Organic Products', unit: '250 g', originalPrice: 28, discount: 15, rating: 4.8, reviews: 91, stock: 45, active: 1, bestSeller: 0, todayOffer: 0, description: 'Tender organic green spinach leaves harvested at dawn.', image: 'https://images.unsplash.com/photo-1576045057995-568f588f82fb?auto=format&fit=crop&w=900&q=92' },
-  { id: 'p-15', name: 'Family Combo Pack', category: 'Combo Packs', unit: '5 kg Assorted', originalPrice: 399, discount: 25, rating: 4.9, reviews: 134, stock: 20, active: 1, bestSeller: 1, todayOffer: 1, description: 'Weekly family basket with Potato, Onion, Tomato, Apple, Banana & Seasonal Greens.', image: 'https://images.unsplash.com/photo-1542838132-92c53300491e?auto=format&fit=crop&w=900&q=92' }
-];
+const IST_DATE_FORMATTER = new Intl.DateTimeFormat('en-CA', {
+  timeZone: 'Asia/Kolkata',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit'
+});
 
-const DEFAULT_SLOTS = [
-  { key: 'morning', label: 'Morning Slot', time: '8:00 AM – 11:00 AM', cutoffHour: 10, capacity: 25, enabled: 1 },
-  { key: 'evening', label: 'Evening Slot', time: '5:00 PM – 7:00 PM', cutoffHour: 16, capacity: 25, enabled: 1 }
-];
+const IST_HOUR_FORMATTER = new Intl.DateTimeFormat('en-GB', {
+  timeZone: 'Asia/Kolkata',
+  hour: '2-digit',
+  hourCycle: 'h23'
+});
+
+function getTodayISTDateString(referenceDate = new Date()) {
+  const date = referenceDate instanceof Date ? referenceDate : new Date(referenceDate);
+  return IST_DATE_FORMATTER.format(date);
+}
+
+function getCurrentISTHour(referenceDate = new Date()) {
+  const date = referenceDate instanceof Date ? referenceDate : new Date(referenceDate);
+  const hourPart = IST_HOUR_FORMATTER.formatToParts(date).find(part => part.type === 'hour');
+  return Number(hourPart ? hourPart.value : IST_HOUR_FORMATTER.format(date));
+}
+
+function isSlotPastCutoff(deliveryDate, cutoffHour, referenceDate = new Date()) {
+  if (cutoffHour === null || cutoffHour === undefined || typeof cutoffHour === 'boolean' || String(cutoffHour).trim() === '') {
+    return false;
+  }
+  const numericCutoff = Number(cutoffHour);
+  if (!Number.isFinite(numericCutoff)) {
+    return false;
+  }
+  return deliveryDate === getTodayISTDateString(referenceDate) && getCurrentISTHour(referenceDate) >= numericCutoff;
+}
 
 module.exports = {
   PORT,
   HOST,
   ADMIN_CONFIG,
-  DEFAULT_PRODUCTS,
-  DEFAULT_SLOTS
+  getTodayISTDateString,
+  getCurrentISTHour,
+  isSlotPastCutoff
 };

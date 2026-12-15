@@ -10,6 +10,7 @@ const publicRoutes = require('./routes/public');
 const adminRoutes = require('./routes/admin');
 
 const app = express();
+app.set('trust proxy', 1);
 
 const isPlaceholderSecret = value =>
   !value || /^<[^>]+>$/.test(value);
@@ -24,7 +25,23 @@ if (isPlaceholderSecret(adminSessionSecret) || Buffer.byteLength(adminSessionSec
   console.error('ADMIN_SESSION_SECRET is missing or too short. Secure admin login is disabled.');
 }
 
-app.use(cors());
+const rawCorsOrigin = (process.env.CORS_ORIGIN || '').trim();
+const allowedOrigins = rawCorsOrigin
+  ? rawCorsOrigin.split(',').map(origin => origin.trim()).filter(Boolean)
+  : [];
+
+const corsOptions = allowedOrigins.length > 0 && !allowedOrigins.includes('*')
+  ? {
+      origin(origin, callback) {
+        if (!origin || allowedOrigins.includes(origin)) {
+          return callback(null, true);
+        }
+        return callback(null, false);
+      }
+    }
+  : undefined;
+
+app.use(cors(corsOptions));
 app.use(express.json({ limit: '2mb' }));
 
 // Disable caching on API routes so every device always sees live database state
