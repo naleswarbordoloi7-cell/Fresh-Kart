@@ -1,43 +1,34 @@
 # Fresh Kart
 
-## Vercel Deployment
+## Vercel Full-Stack Deployment (Frontend + Serverless Backend)
 
 1. Import this repository in Vercel.
-2. Leave Framework Preset on "Other".
-3. Set Root Directory to the repository root (`.` or leave it blank); it must be a directory, not `index.html`.
-4. Leave Build Command blank. The static output directory is `frontend`, configured in `vercel.json`.
-5. Deploy. Vercel serves `frontend/index.html` and proxies `/api/:path*` to `https://fresh-kart-barj.onrender.com/api/:path*` through `vercel.json` (update that destination URL if deploying your own Render backend).
+2. Leave **Framework Preset** on `Other`.
+3. Set **Root Directory** to the repository root (`.` or leave it blank); it must be a directory, not `index.html`.
+4. Leave **Build Command** blank. `vercel.json` serves `frontend/` as the static output directory and routes `/api/:path*` to the Express serverless entrypoint at `api/index.js`.
+5. In Vercel **Project Settings → Environment Variables**, add:
+   - `MONGO_URI`: MongoDB Atlas driver URI for the `freshkart` database (URL-encode special characters in the database password).
+   - `ADMIN_PASSWORD`: unique owner password, at least 10 characters (16+ recommended).
+   - `ADMIN_SESSION_SECRET`: random secret with at least 32 bytes (generate locally with `node -e "console.log(require('crypto').randomBytes(48).toString('base64'))"`).
+   - `ADMIN_EMAIL` *(optional)*: defaults to `freshkartranchi@gmail.com`.
+   - `GOOGLE_SHEET_WEBHOOK_URL` *(optional)*: private Google Apps Script web-app deployment URL.
+   - `CORS_ORIGIN` *(optional)*: comma-separated allowed origins if needed externally.
+6. In **MongoDB Atlas → Network Access**, allow access from Vercel serverless functions (e.g. `0.0.0.0/0`), otherwise API calls will fail with `503 Database is temporarily unavailable`.
+7. Deploy. Both the frontend and `/api/*` backend run on the same Vercel domain with zero CORS configuration needed.
 
-No frontend environment variables are required. The backend API URL is configured by the rewrite in `vercel.json`.
+## Admin Login & Environment Variables
 
-## Render Admin Login
+Do not add real passwords or secrets to `.env.example`, GitHub, or frontend files. Configure these environment variables in Vercel (or locally in `.env`):
 
-Set these environment variables in the Render service, then restart the service:
-
-- `ADMIN_PASSWORD`: a unique password with at least 10 characters
-- `ADMIN_SESSION_SECRET`: a random secret with at least 32 characters
-
-Generate a session secret locally with:
-
-```sh
-node -e "console.log(require('crypto').randomBytes(48).toString('base64'))"
-```
-
-Use the Render dashboard's Environment tab. Do not add real passwords or secrets to `.env.example`, GitHub, or frontend files.
-
-## Render Environment
-
-Configure these variables on the Render backend service (not in Vercel):
-
-- `MONGO_URI`: MongoDB Atlas driver URI for the `freshkart` database. URL-encode special characters in the database password and configure Atlas Network Access for the Render service.
+- `MONGO_URI`: MongoDB Atlas driver URI for the `freshkart` database.
 - `ADMIN_PASSWORD`: unique owner password, at least 10 characters (16+ recommended). There is deliberately no built-in default password in production.
-- `ADMIN_SESSION_SECRET`: generate a random secret with `node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"`. It must be at least 32 bytes; changing it invalidates existing admin sessions.
+- `ADMIN_SESSION_SECRET`: random secret of at least 32 bytes; changing it invalidates existing admin sessions.
 - `GOOGLE_SHEET_WEBHOOK_URL`: optional private Google Apps Script web-app deployment URL. Leave empty to disable Sheets sync.
-- `CORS_ORIGIN`: optional comma-separated allowed origins when restricting CORS (e.g. `https://your-frontend.vercel.app`).
+- `CORS_ORIGIN`: optional comma-separated allowed origins when restricting CORS.
 
-The API disables caching on all `/api` responses. MongoDB is the source of truth for products, stock, orders, and delivery slots; the frontend does not persist these records in local storage. If Atlas is unavailable, the health endpoint reports the disconnected state and database operations return `503` instead of displaying stale data. Mongoose reconnects after transient disconnects; fatal process errors are logged and the process exits for Render to restart.
+The API disables caching on all `/api` responses. MongoDB is the source of truth for products, categories, locations, testimonials, store settings, stock, orders, and delivery slots; the frontend does not persist catalog/store records in local storage. If Atlas is unavailable, `/api/health` reports `db: "disconnected"` and database operations return `503` instead of displaying stale or dummy data.
 
-Admin login accepts the owner email (case-insensitive) and `ADMIN_PASSWORD`. It returns a signed token that expires after eight hours. Login and protected data operations require the Render environment variables to be configured; do not use a hard-coded password fallback.
+Admin login accepts the owner email (case-insensitive) and `ADMIN_PASSWORD`. It returns a signed token that expires after eight hours. Login and protected data operations require `ADMIN_PASSWORD` and `ADMIN_SESSION_SECRET` to be configured.
 
 ## Google Sheets order sync
 

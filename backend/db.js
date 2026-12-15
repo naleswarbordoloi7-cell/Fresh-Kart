@@ -4,6 +4,8 @@ const { getTodayISTDateString, isSlotPastCutoff } = require('./config');
 
 let databaseInitialized = false;
 let databaseReady = false;
+let connectPromise = null;
+let bookingsReconciled = false;
 
 function createHttpError(message, statusCode) {
   const error = new Error(message);
@@ -16,6 +18,7 @@ mongoose.connection.on('connected', () => {
 });
 mongoose.connection.on('disconnected', () => {
   databaseReady = false;
+  bookingsReconciled = false;
 });
 
 const productSchema = new mongoose.Schema({
@@ -367,11 +370,32 @@ async function initDatabase() {
     throw new Error('MONGO_URI is not configured. Database connection is required.');
   }
 
-  await mongoose.connect(mongoUri);
-  await reconcileSlotBookings();
+  if (databaseReady && mongoose.connection.readyState === 1) {
+    return;
+  }
 
-  databaseInitialized = true;
-  databaseReady = true;
+  if (connectPromise) {
+    return connectPromise;
+  }
+
+  connectPromise = (async () => {
+    if (mongoose.connection.readyState !== 1) {
+      await mongoose.connect(mongoUri, {
+        serverSelectionTimeoutMS: 8000
+      });
+    }
+    if (!bookingsReconciled) {
+      await reconcileSlotBookings();
+      bookingsReconciled = true;
+    }
+
+    databaseInitialized = true;
+    databaseReady = true;
+  })().finally(() => {
+    connectPromise = null;
+  });
+
+  return connectPromise;
 }
 
 function isDatabaseReady() {

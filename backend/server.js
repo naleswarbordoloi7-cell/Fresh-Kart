@@ -52,23 +52,32 @@ app.use('/api', (req, res, next) => {
   next();
 });
 
-app.use('/api', (req, res, next) => {
+app.use('/api', async (req, res, next) => {
+  if (!isDatabaseReady() && (process.env.MONGO_URI || '').trim()) {
+    try {
+      await initDatabase();
+    } catch (err) {
+      console.error('Database initialization failed:', err.message);
+    }
+  }
   if (req.path === '/health' || req.path === '/admin/login' || isDatabaseReady()) return next();
-  res.status(503).json({ success: false, message: 'Database is temporarily unavailable. Please retry shortly.' });
+  return res.status(503).json({ success: false, message: 'Database is temporarily unavailable. Please retry shortly.' });
 });
 
 // API Routes
 app.use('/api', publicRoutes);
 app.use('/api/admin', adminRoutes);
 
-// Static Frontend Assets
-const frontendDir = path.join(__dirname, '..', 'frontend');
-app.get('/favicon.ico', (req, res) => res.status(204).end());
-app.use('/css', express.static(path.join(frontendDir, 'css')));
-app.use('/js', express.static(path.join(frontendDir, 'js')));
-app.get('/', (req, res) => {
-  res.sendFile(path.join(frontendDir, 'index.html'));
-});
+// Static Frontend Assets (served by Vercel CDN when deployed on Vercel)
+if (!process.env.VERCEL) {
+  const frontendDir = path.join(__dirname, '..', 'frontend');
+  app.get('/favicon.ico', (req, res) => res.status(204).end());
+  app.use('/css', express.static(path.join(frontendDir, 'css')));
+  app.use('/js', express.static(path.join(frontendDir, 'js')));
+  app.get('/', (req, res) => {
+    res.sendFile(path.join(frontendDir, 'index.html'));
+  });
+}
 
 app.use((err, req, res, next) => {
   console.error('Unhandled Express error:', err);
@@ -76,12 +85,13 @@ app.use((err, req, res, next) => {
   res.status(500).json({ success: false, message: 'Internal server error.' });
 });
 
+const isStandaloneServer = require.main === module && !process.env.VERCEL;
 const RETRY_DELAY_MS = 5000;
 let retryTimer = null;
 let server;
 
 function scheduleDatabaseReconnect() {
-  if (retryTimer || !(process.env.MONGO_URI || '').trim()) return;
+  if (!isStandaloneServer || retryTimer || !(process.env.MONGO_URI || '').trim()) return;
   retryTimer = setTimeout(() => {
     retryTimer = null;
     connectDatabase();
@@ -114,7 +124,7 @@ async function connectDatabase() {
 }
 
 function handleFatalProcessError(source, error) {
-  console.error(`${source}; shutting down for a clean Render restart:`, error);
+  console.error(`${source}; shutting down for clean restart:`, error);
   if (!server || !server.listening) {
     process.exit(1);
     return;
@@ -127,13 +137,17 @@ function handleFatalProcessError(source, error) {
   });
 }
 
-process.on('uncaughtException', error => handleFatalProcessError('Uncaught exception', error));
-process.on('unhandledRejection', reason => {
-  const error = reason instanceof Error ? reason : new Error(String(reason));
-  handleFatalProcessError('Unhandled promise rejection', error);
-});
+if (isStandaloneServer) {
+  process.on('uncaughtException', error => handleFatalProcessError('Uncaught exception', error));
+  process.on('unhandledRejection', reason => {
+    const error = reason instanceof Error ? reason : new Error(String(reason));
+    handleFatalProcessError('Unhandled promise rejection', error);
+  });
 
-server = app.listen(PORT, HOST, () => {
-  console.log(`Fresh Kart Server running at http://localhost:${PORT}`);
-  connectDatabase();
-});
+  server = app.listen(PORT, HOST, () => {
+    console.log(`Fresh Kart Server running at http://localhost:${PORT}`);
+    connectDatabase();
+  });
+}
+
+module.exports = app;

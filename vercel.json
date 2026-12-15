@@ -5,7 +5,7 @@
   "rewrites": [
     {
       "source": "/api/:path*",
-      "destination": "https://fresh-kart-barj.onrender.com/api/:path*"
+      "destination": "/api/index.js?__fk_path=:path*"
     }
   ],
   "headers": [

@@ -24,9 +24,9 @@ function buildGoogleSheetOrderPayload(order) {
   };
 }
 
-function syncOrderToGoogleSheet(order) {
+function startGoogleSheetSync(order) {
   const webhookUrl = (process.env.GOOGLE_SHEET_WEBHOOK_URL || '').trim();
-  if (!webhookUrl) return;
+  if (!webhookUrl) return Promise.resolve();
 
   let url;
   let payload;
@@ -39,10 +39,15 @@ function syncOrderToGoogleSheet(order) {
     if (!payload.orderId) throw new Error('Order has no ID for Google Sheets sync.');
   } catch (err) {
     console.warn('Google Sheets order sync skipped:', err.message);
-    return;
+    return Promise.resolve();
   }
 
-  void postOrderToGoogleSheet(url, payload);
+  return postOrderToGoogleSheet(url, payload);
+}
+
+function syncOrderToGoogleSheet(order) {
+  const syncPromise = startGoogleSheetSync(order);
+  return process.env.VERCEL ? syncPromise : undefined;
 }
 
 async function postOrderToGoogleSheet(url, payload) {

@@ -127,7 +127,8 @@ router.post('/orders', async (req, res) => {
       slotKey: slotKey.trim(),
       items
     });
-    syncOrderToGoogleSheet(result.order);
+    const sheetSync = syncOrderToGoogleSheet(result.order);
+    if (process.env.VERCEL) await sheetSync;
     res.status(201).json({ success: true, ...result });
   } catch (err) {
     const status = getErrorStatusCode(err);
@@ -143,7 +144,8 @@ router.put('/orders/:id', verifyOwner, async (req, res) => {
   try {
     const updatedOrder = await updateOrder(req.params.id, updates);
     if (!updatedOrder) return res.status(404).json({ success: false, message: 'Order not found.' });
-    syncOrderToGoogleSheet(updatedOrder);
+    const sheetSync = syncOrderToGoogleSheet(updatedOrder);
+    if (process.env.VERCEL) await sheetSync;
     res.json({ success: true, order: updatedOrder });
   } catch (err) {
     res.status(getErrorStatusCode(err)).json({ success: false, message: err?.message || 'Failed to update order.' });

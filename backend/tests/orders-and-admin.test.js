@@ -673,4 +673,40 @@ describe('HTTP routes: full CRUD, auth, rate limiting, and server.js 503/CORS', 
     });
     assert.equal(disallowed.headers.get('access-control-allow-origin'), null);
   });
+
+  it('api/index.js serves as a Vercel serverless handler and normalizes rewritten paths', async t => {
+    const http = require('node:http');
+    process.env.VERCEL = '1';
+    t.after(() => {
+      delete process.env.VERCEL;
+    });
+
+    const vercelHandler = require('../../api/index');
+    assert.equal(typeof vercelHandler, 'function');
+
+    const srv = http.createServer((req, res) => vercelHandler(req, res));
+    await new Promise(resolve => srv.listen(0, '127.0.0.1', resolve));
+    t.after(() => new Promise(resolve => srv.close(resolve)));
+
+    const { port } = srv.address();
+    const base = `http://127.0.0.1:${port}`;
+
+    // Direct /api/health
+    const directRes = await fetch(`${base}/api/health`);
+    assert.equal(directRes.status, 200);
+    const directJson = await directRes.json();
+    assert.equal(directJson.service, 'Fresh Kart Ranchi API');
+
+    // Rewritten /api/index.js?__fk_path=health
+    const rewrittenHealth = await fetch(`${base}/api/index.js?__fk_path=health`);
+    assert.equal(rewrittenHealth.status, 200);
+    const rewrittenJson = await rewrittenHealth.json();
+    assert.equal(rewrittenJson.service, 'Fresh Kart Ranchi API');
+
+    // Rewritten nested query /api/index.js?__fk_path=orders&mobile=9876543210&_t=1
+    const rewrittenOrders = await fetch(`${base}/api/index.js?__fk_path=orders&mobile=9876543210&_t=1`);
+    assert.equal(rewrittenOrders.status, 503);
+    const ordersJson = await rewrittenOrders.json();
+    assert.match(ordersJson.message, /Database is temporarily unavailable/);
+  });
 });
