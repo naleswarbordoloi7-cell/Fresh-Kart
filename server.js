@@ -2,9 +2,10 @@ require('dotenv').config();
 const express = require('express');
 const cors = require('cors');
 const path = require('path');
+const mongoose = require('mongoose');
 
 const { PORT, HOST } = require('./backend/config');
-const { USE_POSTGRES, initDatabase } = require('./backend/db');
+const { initDatabase, isDatabaseReady } = require('./backend/db');
 const publicRoutes = require('./backend/routes/public');
 const adminRoutes = require('./backend/routes/admin');
 
@@ -21,6 +22,11 @@ app.use('/api', (req, res, next) => {
   next();
 });
 
+app.use('/api', (req, res, next) => {
+  if (req.path === '/health' || isDatabaseReady()) return next();
+  res.status(503).json({ success: false, message: 'Database is temporarily unavailable. Please retry shortly.' });
+});
+
 // API Routes
 app.use('/api', publicRoutes);
 app.use('/api/admin', adminRoutes);
@@ -33,14 +39,40 @@ app.get('/', (req, res) => {
   res.sendFile(path.join(__dirname, 'index.html'));
 });
 
-initDatabase()
-  .then(() => {
-    app.listen(PORT, HOST, () => {
-      const mode = USE_POSTGRES ? 'Supabase PostgreSQL' : 'Local SQLite';
-      console.log(`Fresh Kart Server (${mode}) running at http://localhost:${PORT}`);
-    });
-  })
-  .catch((err) => {
-    console.error('Database startup error:', err);
-    process.exit(1);
-  });
+const RETRY_DELAY_MS = 5000;
+let retryTimer = null;
+
+mongoose.connection.on('connected', () => {
+  console.log('MongoDB Atlas connected');
+});
+mongoose.connection.on('disconnected', () => {
+  console.warn('MongoDB Atlas disconnected; waiting for reconnection');
+});
+mongoose.connection.on('error', (err) => {
+  console.error('MongoDB connection error:', err.message);
+});
+
+async function connectDatabase() {
+  if (!(process.env.MONGO_URI || '').trim()) {
+    console.error('MongoDB initialization skipped: MONGO_URI is not configured.');
+    return;
+  }
+
+  try {
+    await initDatabase();
+  } catch (err) {
+    console.error(`MongoDB initialization failed; retrying in ${RETRY_DELAY_MS / 1000}s:`, err.message);
+    if (!retryTimer) {
+      retryTimer = setTimeout(() => {
+        retryTimer = null;
+        connectDatabase();
+      }, RETRY_DELAY_MS);
+      retryTimer.unref();
+    }
+  }
+}
+
+app.listen(PORT, HOST, () => {
+  console.log(`Fresh Kart Server running at http://localhost:${PORT}`);
+  connectDatabase();
+});

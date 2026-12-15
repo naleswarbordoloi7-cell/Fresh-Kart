@@ -30,6 +30,11 @@ function loadJSON(key, fallback) {
 }
 
 function saveState(key, val) {
+  if (
+    BACKEND_CONFIG.USE_REMOTE_BACKEND &&
+    [STORAGE_KEYS.PRODUCTS, STORAGE_KEYS.SLOTS, STORAGE_KEYS.ORDERS].includes(key)
+  ) return;
+
   try {
     localStorage.setItem(key, JSON.stringify(val));
   } catch (e) {
@@ -146,13 +151,10 @@ async function loadState() {
         throw new Error(data.message || 'Bootstrap failed');
       }
     } catch (err) {
-      console.warn('Backend offline, using local fallback:', err);
-      products = loadJSON(STORAGE_KEYS.PRODUCTS, DEFAULT_PRODUCTS);
-      if (!Array.isArray(products) || products.length === 0) {
-        products = [...DEFAULT_PRODUCTS];
-      }
-      slotsConfig = loadJSON(STORAGE_KEYS.SLOTS, DEFAULT_SLOTS);
-      orders = loadJSON(STORAGE_KEYS.ORDERS, []);
+      console.warn('Backend offline; product and slot data will not use stale local copies:', err);
+      products = [];
+      slotsConfig = {};
+      orders = [];
     }
   } else {
     products = loadJSON(STORAGE_KEYS.PRODUCTS, DEFAULT_PRODUCTS);

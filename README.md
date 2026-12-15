@@ -11,3 +11,9 @@ when any problem occurs
 
 No frontend environment variables are required. The backend API URL is configured by the rewrite in `vercel.json`.
 
+## Backend Environment
+
+Set `MONGO_URI`, `EMAIL_USER`, and `EMAIL_PASS` in the backend host's environment (for example, Render). `MONGO_URI` should be the MongoDB Atlas driver URI for the `freshkart` database; URL-encode any special characters in the database password. Configure Atlas Network Access to allow the backend host's outbound IP addresses.
+
+The HTTP server remains available while Atlas is unreachable; `/api/health` reports the database state, and data APIs return `503` until MongoDB is ready. The backend retries an initial connection failure and uses MongoDB as the source of truth for products and delivery slots; clients do not display cached product or slot data when the backend is offline. Product and slot documents accept additional JSON fields while their core fields and order calculations remain validated by the application.
+

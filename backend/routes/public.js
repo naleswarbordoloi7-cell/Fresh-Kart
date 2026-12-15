@@ -1,14 +1,15 @@
 const express = require('express');
-const { USE_POSTGRES, getBootstrapData, placeOrder, getOrdersByMobile } = require('../db');
+const { isDatabaseReady, getBootstrapData, placeOrder, getOrdersByMobile } = require('../db');
 
 const router = express.Router();
 
 // Health Check
 router.get('/health', (req, res) => {
+  const databaseReady = isDatabaseReady();
   res.json({
-    status: 'ok',
+    status: databaseReady ? 'ok' : 'degraded',
     service: 'Fresh Kart Ranchi API',
-    db: USE_POSTGRES ? 'Supabase PostgreSQL' : 'Local SQLite'
+    db: databaseReady ? 'connected' : 'disconnected'
   });
 });
 

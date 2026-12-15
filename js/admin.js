@@ -179,7 +179,7 @@ async function handleAdminOwnerLogin(e) {
     if (statusBox) statusBox.classList.add('hidden');
     const otpEl = document.getElementById('admin-login-otp');
     if (otpEl) otpEl.value = '';
-    showToast('Verified via Supabase OTP! Admin Panel unlocked.');
+    showToast('Gmail OTP verified! Admin Panel unlocked.');
     await loadAdminOrders(true);
     renderAdminView();
   } catch (err) {

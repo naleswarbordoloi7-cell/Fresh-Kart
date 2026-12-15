@@ -2,8 +2,7 @@ const PORT = Number(process.env.PORT) || 5000;
 const HOST = process.env.HOST || '0.0.0.0';
 
 const ADMIN_CONFIG = {
-  allowedEmail: 'freshkartranchi@gmail.com',
-  ownerPin: process.env.ADMIN_PIN || '65908'
+  allowedEmail: 'freshkartranchi@gmail.com'
 };
 
 const DEFAULT_PRODUCTS = [
